@@ -68,6 +68,8 @@ class SettingsViewModel @Inject constructor(
     private val hideCurrentBalance = mutableStateOf(false)
     private val hideIncome = mutableStateOf(false)
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
+    private val autoFocusAccountSearch = mutableStateOf(true)
+    private val autoFocusCategorySearch = mutableStateOf(true)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
 
@@ -85,6 +87,8 @@ class SettingsViewModel @Inject constructor(
             showNotifications = getShowNotifications(),
             hideCurrentBalance = getHideCurrentBalance(),
             treatTransfersAsIncomeExpense = getTreatTransfersAsIncomeExpense(),
+            autoFocusAccountSearch = autoFocusAccountSearch.value,
+            autoFocusCategorySearch = autoFocusCategorySearch.value,
             startDateOfMonth = getStartDateOfMonth(),
             progressState = getProgressState(),
             hideIncome = getHideIncome(),
@@ -101,6 +105,7 @@ class SettingsViewModel @Inject constructor(
         initializeHideCurrentBalance()
         initializeHideIncome()
         initializeTransfersAsIncomeExpense()
+        initializeAutoFocusSearch()
         initializeStartDateOfMonth()
     }
 
@@ -147,6 +152,13 @@ class SettingsViewModel @Inject constructor(
     private fun initializeTransfersAsIncomeExpense() {
         treatTransfersAsIncomeExpense.value =
             sharedPrefs.getBoolean(SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE, false)
+    }
+
+    private fun initializeAutoFocusSearch() {
+        autoFocusAccountSearch.value =
+            sharedPrefs.getBoolean(SharedPrefs.AUTO_FOCUS_ACCOUNT_SEARCH, true)
+        autoFocusCategorySearch.value =
+            sharedPrefs.getBoolean(SharedPrefs.AUTO_FOCUS_CATEGORY_SEARCH, true)
     }
 
     private suspend fun initializeStartDateOfMonth() {
@@ -227,6 +239,9 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetTransfersAsIncomeExpense -> setTransfersAsIncomeExpense(
                 event.treatTransfersAsIncomeExpense
             )
+
+            is SettingsEvent.SetAutoFocusAccountSearch -> setAutoFocusAccountSearch(event.autoFocus)
+            is SettingsEvent.SetAutoFocusCategorySearch -> setAutoFocusCategorySearch(event.autoFocus)
 
             is SettingsEvent.SetStartDateOfMonth -> setStartDateOfMonth(event.startDate)
 
@@ -360,6 +375,16 @@ class SettingsViewModel @Inject constructor(
                 treatTransfersAsIncomeExpense.value
             )
         }
+    }
+
+    private fun setAutoFocusAccountSearch(autoFocus: Boolean) {
+        autoFocusAccountSearch.value = autoFocus
+        sharedPrefs.putBoolean(SharedPrefs.AUTO_FOCUS_ACCOUNT_SEARCH, autoFocus)
+    }
+
+    private fun setAutoFocusCategorySearch(autoFocus: Boolean) {
+        autoFocusCategorySearch.value = autoFocus
+        sharedPrefs.putBoolean(SharedPrefs.AUTO_FOCUS_CATEGORY_SEARCH, autoFocus)
     }
 
     private fun setStartDateOfMonth(startDate: Int) {

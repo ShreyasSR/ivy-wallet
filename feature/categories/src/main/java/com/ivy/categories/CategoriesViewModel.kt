@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Transaction
@@ -32,6 +31,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
@@ -76,7 +76,8 @@ class CategoriesViewModel @Inject constructor(
             sortOrder = getSortOrder(),
             sortModalVisible = getSortModalVisible(),
             compactCategoriesModeEnabled = getCompactCategoriesMode(),
-            showCategorySearchBar = getShowCategorySearchBar()
+            showCategorySearchBar = getShowCategorySearchBar(),
+            searchQuery = searchQuery.value
         )
     }
 
@@ -97,12 +98,7 @@ class CategoriesViewModel @Inject constructor(
 
     @Composable
     private fun getCategories(): ImmutableList<CategoryData> {
-        val allCats = categories.value
-        return remember(allCats, searchQuery.value) {
-            allCats.filter {
-                searchQuery.value.lowercase().trim() in it.category.name.toString().lowercase()
-            }.toImmutableList()
-        }
+        return categories.value
     }
 
     @Composable
@@ -125,11 +121,21 @@ class CategoriesViewModel @Inject constructor(
         return sortModalVisible.value
     }
 
+    private var folderPeriod: TimePeriod? = null
+    private var loading: Job? = null
     private var allAccounts = emptyList<Account>()
     private var transactions = emptyList<Transaction>()
 
+    private fun changePeriod(period: TimePeriod?) {
+        if (period != folderPeriod) {
+            folderPeriod = period
+            start()
+        }
+    }
+
     private fun start() {
-        viewModelScope.launch(Dispatchers.IO) {
+        loading?.cancel()
+        loading = viewModelScope.launch(Dispatchers.IO) {
             initialise()
             loadCategories()
         }
@@ -137,13 +143,14 @@ class CategoriesViewModel @Inject constructor(
 
     private suspend fun initialise() {
         ioThread {
-            val range = TimePeriod.currentMonth(
+            val period = folderPeriod ?: TimePeriod.currentMonth(
                 startDayOfMonth = ivyContext.startDayOfMonth
-            ).toRange(
+            )
+            val range = period.toRange(
                 ivyContext.startDayOfMonth,
                 timeConverter,
                 timeProvider
-            ) // this must be monthly
+            )
 
             allAccounts = accountsAct(Unit)
             baseCurrency.value = baseCurrencyAct(Unit)
@@ -265,6 +272,7 @@ class CategoriesViewModel @Inject constructor(
                     categoryModalData.value = event.categoryModalData
                 }
 
+                is CategoriesScreenEvent.OnPeriodChange -> changePeriod(event.period)
                 is CategoriesScreenEvent.OnSearchQueryUpdate -> updateSearchQuery(event.queryString)
             }
         }

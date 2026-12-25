@@ -14,9 +14,11 @@ import com.ivy.data.DataObserver
 import com.ivy.data.db.IvyRoomDatabase
 import com.ivy.data.file.FileSystem
 import com.ivy.data.repository.AccountRepository
+import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.CurrencyRepository
 import com.ivy.data.repository.fake.fakeRepositoryMemoFactory
 import com.ivy.data.repository.mapper.AccountMapper
+import com.ivy.data.repository.mapper.CategoryMapper
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import kotlinx.coroutines.runBlocking
@@ -63,7 +65,14 @@ class BackupDataUseCaseAndroidTest {
                 memoFactory = fakeRepositoryMemoFactory(),
             ),
             accountMapper = accountMapper,
-            categoryWriter = db.writeCategoryDao,
+            categoryRepository = CategoryRepository(
+                categoryDao = db.categoryDao,
+                writeCategoryDao = db.writeCategoryDao,
+                mapper = CategoryMapper(),
+                dispatchersProvider = TestDispatchersProvider,
+                memoFactory = fakeRepositoryMemoFactory(),
+            ),
+            categoryMapper = CategoryMapper(),
             settingsWriter = db.writeSettingsDao,
             budgetWriter = db.writeBudgetDao,
             loanWriter = db.writeLoanDao,

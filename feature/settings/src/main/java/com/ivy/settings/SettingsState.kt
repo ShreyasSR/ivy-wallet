@@ -11,6 +11,8 @@ data class SettingsState(
     val hideCurrentBalance: Boolean,
     val hideIncome: Boolean,
     val treatTransfersAsIncomeExpense: Boolean,
+    val autoFocusAccountSearch: Boolean,
+    val autoFocusCategorySearch: Boolean,
     val startDateOfMonth: String,
     val progressState: Boolean,
     val languageOptionVisible: Boolean

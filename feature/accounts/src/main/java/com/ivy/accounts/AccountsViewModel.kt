@@ -31,6 +31,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -59,6 +60,8 @@ class AccountsViewModel @Inject constructor(
     private var totalBalanceWithoutExcluded by mutableStateOf("")
     private var totalBalanceWithoutExcludedText by mutableStateOf("")
     private var reorderVisible by mutableStateOf(false)
+    private var folderPeriod: com.ivy.legacy.data.model.TimePeriod? = null
+    private var loading: Job? = null
 
     init {
         viewModelScope.launch {
@@ -143,6 +146,7 @@ class AccountsViewModel @Inject constructor(
     override fun onEvent(event: AccountsEvent) {
         viewModelScope.launch(Dispatchers.Default) {
             when (event) {
+                is AccountsEvent.OnPeriodChange -> changePeriod(event.period)
                 is AccountsEvent.OnReorder -> reorder(event.reorderedList)
                 is AccountsEvent.OnReorderModalVisible -> reorderModalVisible(event.reorderVisible)
             }
@@ -159,14 +163,22 @@ class AccountsViewModel @Inject constructor(
         startInternally()
     }
 
+    private fun changePeriod(period: com.ivy.legacy.data.model.TimePeriod?) {
+        if (period != folderPeriod) {
+            folderPeriod = period
+            onStart()
+        }
+    }
+
     private fun onStart() {
-        viewModelScope.launch(Dispatchers.Default) {
+        loading?.cancel()
+        loading = viewModelScope.launch(Dispatchers.Default) {
             startInternally()
         }
     }
 
     private suspend fun startInternally() {
-        val period = com.ivy.legacy.data.model.TimePeriod.currentMonth(
+        val period = folderPeriod ?: com.ivy.legacy.data.model.TimePeriod.currentMonth(
             startDayOfMonth = ivyContext.startDayOfMonth
         ) // this must be monthly
         val range = period.toRange(ivyContext.startDayOfMonth, timeConverter, timeProvider)

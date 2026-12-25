@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +25,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,7 +50,6 @@ import com.ivy.legacy.ui.component.edit.TransactionDateTime
 import com.ivy.legacy.ui.component.edit.core.Description
 import com.ivy.legacy.ui.component.tags.AddTagButton
 import com.ivy.legacy.ui.component.tags.ShowTagModal
-import com.ivy.legacy.utils.onScreenStart
 import com.ivy.navigation.EditPlannedScreen
 import com.ivy.navigation.EditTransactionScreen
 import com.ivy.navigation.IvyPreview
@@ -83,6 +84,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -264,7 +266,25 @@ private fun BoxWithConstraintsScope.UI(
             )
         )
     }
-    val titleFocus = FocusRequester()
+    val titleFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var titleFocusRequests by remember { mutableIntStateOf(0) }
+    LaunchedEffect(titleFocusRequests) {
+        if (titleFocusRequests > 0) {
+            // wait for the closing modal to release the focus and the keyboard
+            delay(TitleFocusDelayMs)
+            titleFocus.requestFocus()
+            keyboard?.show()
+        }
+    }
+    val focusTitleIfBlank = {
+        val isNew = screen.initialTransactionId == null
+        if (isNew && titleTextFieldValue.text.isBlank() ||
+            shouldFocusTitle(titleTextFieldValue, transactionType)
+        ) {
+            titleFocusRequests++
+        }
+    }
     val scrollState = rememberScrollState()
 
     // This is to scroll the column to the customExchangeCard composable when it is shown
@@ -321,7 +341,8 @@ private fun BoxWithConstraintsScope.UI(
                     }
 
                     else -> {
-                        onSave(true)
+                        keyboard?.hide()
+                        descriptionModalVisible = true
                     }
                 }
             }
@@ -429,12 +450,6 @@ private fun BoxWithConstraintsScope.UI(
         Spacer(Modifier.height(600.dp)) // scroll hack
     }
 
-    onScreenStart {
-        if (screen.initialTransactionId == null) {
-            amountModalShown = true
-        }
-    }
-
     EditBottomSheet(
         initialTransactionId = screen.initialTransactionId,
         type = transactionType,
@@ -445,6 +460,11 @@ private fun BoxWithConstraintsScope.UI(
         currency = baseCurrency,
         convertedAmount = customExchangeRateState.convertedAmount,
         convertedAmountCurrencyCode = customExchangeRateState.toCurrencyCode,
+
+        chooseAccountsOnStart = screen.initialTransactionId == null,
+        onChooseStartAccounts = {
+            amountModalShown = true
+        },
 
         ActionButton = {
             if (screen.initialTransactionId != null) {
@@ -494,8 +514,8 @@ private fun BoxWithConstraintsScope.UI(
             onAmountChange(it)
             if (shouldFocusCategory(category)) {
                 chooseCategoryModalVisible = true
-            } else if (shouldFocusTitle(titleTextFieldValue, transactionType)) {
-                titleFocus.requestFocus()
+            } else {
+                focusTitleIfBlank()
             }
         },
         onSelectedAccountChanged = {
@@ -522,20 +542,20 @@ private fun BoxWithConstraintsScope.UI(
         showCategoryModal = { categoryModalData = CategoryModalData(it) },
         onCategoryChanged = {
             onCategoryChange(it)
-            if (shouldFocusTitle(titleTextFieldValue, transactionType)) {
-                titleFocus.requestFocus()
-            } else if (shouldFocusAmount(amount = amount)) {
+            if (shouldFocusAmount(amount = amount)) {
                 amountModalShown = true
             }
         },
         dismiss = {
             chooseCategoryModalVisible = false
+            if (!amountModalShown) focusTitleIfBlank()
         }
     )
 
     CategoryModal(modal = categoryModalData, onCreateCategory = { createData ->
         onCreateCategory(createData)
         chooseCategoryModalVisible = false
+        focusTitleIfBlank()
     }, onEditCategory = onEditCategory, dismiss = {
         categoryModalData = null
     })
@@ -641,6 +661,8 @@ private fun BoxWithConstraintsScope.UI(
         }
     )
 }
+
+private const val TitleFocusDelayMs = 350L
 
 private fun shouldFocusCategory(
     category: Category?,

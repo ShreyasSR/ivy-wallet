@@ -3,6 +3,7 @@ package com.ivy.accounts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,10 +16,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ivy.base.folder.FolderKind
 import com.ivy.base.legacy.Theme
 import com.ivy.data.model.Account
 import com.ivy.data.model.AccountId
@@ -41,19 +50,34 @@ import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.data.model.AccountData
+import com.ivy.legacy.ui.SearchInput
 import com.ivy.legacy.utils.clickableNoIndication
+import com.ivy.legacy.utils.format
 import com.ivy.legacy.utils.horizontalSwipeListener
 import com.ivy.legacy.utils.rememberInteractionSource
 import com.ivy.legacy.utils.rememberSwipeListenerState
+import com.ivy.legacy.utils.selectEndTextFieldValue
 import com.ivy.navigation.TransactionsScreen
 import com.ivy.navigation.navigation
 import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
 import com.ivy.ui.rememberScrollPositionListState
+import com.ivy.wallet.ui.folder.AddFolderButton
+import com.ivy.wallet.ui.folder.FolderBreadcrumb
+import com.ivy.wallet.ui.folder.FolderCard
+import com.ivy.wallet.ui.folder.FolderItem
+import com.ivy.wallet.ui.folder.FolderPageState
+import com.ivy.wallet.ui.folder.FolderPathLabel
+import com.ivy.wallet.ui.folder.FolderPeriodModal
+import com.ivy.wallet.ui.folder.FolderPeriodPicker
+import com.ivy.wallet.ui.folder.FolderTotals
+import com.ivy.wallet.ui.folder.MoveButton
+import com.ivy.wallet.ui.folder.rememberFolderPageState
 import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.GreenLight
 import com.ivy.wallet.ui.theme.components.BalanceRow
 import com.ivy.wallet.ui.theme.components.BalanceRowMini
+import com.ivy.wallet.ui.theme.components.CircleButtonFilled
 import com.ivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.ivy.wallet.ui.theme.components.ReorderButton
 import com.ivy.wallet.ui.theme.components.ReorderModalSingleType
@@ -74,6 +98,7 @@ fun BoxWithConstraintsScope.AccountsTab() {
     )
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun BoxWithConstraintsScope.UI(
     state: AccountsState,
@@ -89,6 +114,17 @@ private fun BoxWithConstraintsScope.UI(
             initialFirstVisibleItemScrollOffset = ivyContext.accountsListState?.firstVisibleItemScrollOffset
                 ?: 0
         )
+    }
+    var searchQuery by remember { mutableStateOf(selectEndTextFieldValue("")) }
+    val folders = rememberFolderPageState(FolderKind.Accounts)
+    val search = searchQuery.text.trim()
+    val latestOnEvent by rememberUpdatedState(onEvent)
+    LaunchedEffect(folders.period) {
+        latestOnEvent(AccountsEvent.OnPeriodChange(folders.period))
+    }
+    // filtered only for display: reordering needs the full list
+    val visibleAccounts = state.accountsData.filter {
+        folders.isVisible(it.account.id.value.toString(), it.account.name.value, search)
     }
     LazyColumn(
         modifier = Modifier
@@ -127,6 +163,14 @@ private fun BoxWithConstraintsScope.UI(
 
                 Spacer(Modifier.weight(1f))
 
+                CircleButtonFilled(
+                    icon = R.drawable.ic_vue_files_folder,
+                    onClick = folders::organize,
+                    clickAreaPadding = 12.dp
+                )
+
+                Spacer(Modifier.width(16.dp))
+
                 ReorderButton {
                     onEvent(
                         AccountsEvent.OnReorderModalVisible(reorderVisible = true)
@@ -149,11 +193,29 @@ private fun BoxWithConstraintsScope.UI(
                 Spacer(Modifier.height(16.dp))
             }
         }
-        items(state.accountsData) {
+        item {
             Spacer(Modifier.height(16.dp))
+            SearchInput(
+                searchQueryTextFieldValue = searchQuery,
+                hint = stringResource(R.string.search_accounts),
+                focus = false,
+                showClearIcon = searchQuery.text.isNotEmpty(),
+                onSetSearchQueryTextField = { searchQuery = it }
+            )
+        }
+        folderItems(folders, search, state)
+        items(visibleAccounts) {
+            Spacer(Modifier.height(16.dp))
+            Box(contentAlignment = Alignment.TopEnd) {
             AccountCard(
                 baseCurrency = state.baseCurrency,
                 accountData = it,
+                customPeriod = folders.period != null,
+                folderPath = if (search.isEmpty()) {
+                    null
+                } else {
+                    folders.tree.pathName(it.account.id.value.toString())
+                },
                 compactModeEnabled = state.compactAccountsModeEnabled,
                 onBalanceClick = {
                     nav.navigateTo(
@@ -171,12 +233,27 @@ private fun BoxWithConstraintsScope.UI(
                     )
                 )
             }
+            MoveButton(
+                modifier = Modifier.padding(top = 12.dp, end = 28.dp),
+                tint = findContrastTextColor(it.account.color.value.toComposeColor())
+            ) {
+                folders.moveItem(it.account.id.value.toString(), it.account.name.value)
+            }
+            }
         }
 
         item {
             Spacer(Modifier.height(150.dp)) // scroll hack
         }
     }
+
+    FolderPeriodModal(folders)
+
+    folders.Dialogs(
+        items = state.accountsData.map {
+            FolderItem(it.account.id.value.toString(), it.account.name.value)
+        }
+    )
 
     ReorderModalSingleType(
         visible = state.reorderVisible,
@@ -202,10 +279,80 @@ private fun BoxWithConstraintsScope.UI(
     }
 }
 
+private fun LazyListScope.folderItems(
+    folders: FolderPageState,
+    search: String,
+    state: AccountsState,
+) {
+    if (search.isEmpty()) {
+        item {
+            Spacer(Modifier.height(8.dp))
+            FolderBreadcrumb(tree = folders.tree, folderId = folders.folderId, onOpen = folders::open)
+            AddFolderButton(folders)
+            val openId = folders.folderId
+            if (openId != null) {
+                val inside = state.accountsData.filter {
+                    folders.tree.isWithin(
+                        folders.tree.folderOf(it.account.id.value.toString()),
+                        openId
+                    )
+                }
+                FolderPeriodPicker(folders)
+                FolderTotals(
+                    income = total(inside, state.baseCurrency) { it.monthlyIncome },
+                    expenses = total(inside, state.baseCurrency) { it.monthlyExpenses }
+                )
+            }
+        }
+    }
+    items(folders.visibleFolders(search), key = { "folder_${it.id}" }) { folder ->
+        val inFolder = state.accountsData.filter {
+            folders.isInside(it.account.id.value.toString(), folder)
+        }
+        FolderCard(
+            modifier = Modifier.padding(top = 8.dp),
+            name = folder.name,
+            itemCount = inFolder.size,
+            summary = listOfNotNull(
+                totalBalance(inFolder, state.baseCurrency).takeIf { !state.hideTotalBalance },
+                stringResource(R.string.month_income) + ": " +
+                    total(inFolder, state.baseCurrency) { it.monthlyIncome },
+                stringResource(R.string.month_expenses) + ": " +
+                    total(inFolder, state.baseCurrency) { it.monthlyExpenses }
+            ).joinToString("\n"),
+            onMove = { folders.moveFolder(folder) }
+        ) {
+            folders.open(folder.id)
+        }
+    }
+}
+
+/** Income or expenses, "—" when some of them are in another currency. */
+private fun total(
+    accounts: List<AccountData>,
+    baseCurrency: String,
+    value: (AccountData) -> Double
+): String {
+    val convertible = accounts.all { it.account.asset.code == baseCurrency || value(it) == 0.0 }
+    if (!convertible) return "—"
+    return "${accounts.sumOf(value).format(baseCurrency)} $baseCurrency"
+}
+
+/** `null` when some balance can't be converted to the base currency. */
+private fun totalBalance(accounts: List<AccountData>, baseCurrency: String): String? {
+    val balances = accounts.map {
+        it.balanceBaseCurrency ?: it.balance.takeIf { _ -> it.account.asset.code == baseCurrency }
+    }
+    if (balances.any { it == null }) return null
+    return "${balances.filterNotNull().sum().format(baseCurrency)} $baseCurrency"
+}
+
 @Composable
 private fun AccountCard(
     baseCurrency: String,
     accountData: AccountData,
+    folderPath: String?,
+    customPeriod: Boolean,
     compactModeEnabled: Boolean,
     onBalanceClick: () -> Unit,
     onClick: () -> Unit
@@ -229,6 +376,7 @@ private fun AccountCard(
             currency = currency,
             baseCurrency = baseCurrency,
             contrastColor = contrastColor,
+            folderPath = folderPath,
             onBalanceClick = onBalanceClick
         )
 
@@ -237,9 +385,13 @@ private fun AccountCard(
 
             IncomeExpensesRow(
                 currency = currency,
-                incomeLabel = stringResource(R.string.month_income),
+                incomeLabel = stringResource(
+                    if (customPeriod) R.string.income else R.string.month_income
+                ),
                 income = accountData.monthlyIncome,
-                expensesLabel = stringResource(R.string.month_expenses),
+                expensesLabel = stringResource(
+                    if (customPeriod) R.string.expenses else R.string.month_expenses
+                ),
                 expenses = accountData.monthlyExpenses
             )
 
@@ -254,6 +406,7 @@ private fun AccountHeader(
     currency: String,
     baseCurrency: String,
     contrastColor: Color,
+    folderPath: String?,
     onBalanceClick: () -> Unit
 ) {
     val account = accountData.account
@@ -296,6 +449,14 @@ private fun AccountHeader(
                     )
                 )
             }
+        }
+
+        if (folderPath != null) {
+            FolderPathLabel(
+                modifier = Modifier.padding(start = 20.dp, top = 4.dp),
+                path = folderPath,
+                tint = contrastColor
+            )
         }
 
         Spacer(Modifier.height(4.dp))

@@ -45,6 +45,7 @@ import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.utils.amountToDouble
 import com.ivy.legacy.utils.amountToDoubleOrNull
 import com.ivy.legacy.utils.format
+import com.ivy.legacy.utils.formatEditable
 import com.ivy.legacy.utils.formatInputAmount
 import com.ivy.legacy.utils.formatInt
 import com.ivy.legacy.utils.hideKeyboard
@@ -79,7 +80,7 @@ fun BoxWithConstraintsScope.AmountModal(
     var amount by remember(id) {
         mutableStateOf(
             if (currency.isNotEmpty()) {
-                initialAmount?.takeIf { it != 0.0 }?.format(currency)
+                initialAmount?.takeIf { it != 0.0 }?.formatEditable(currency)
                     ?: ""
             } else {
                 initialAmount?.takeIf { it != 0.0 }?.format(decimalCountMax)
@@ -184,7 +185,11 @@ fun BoxWithConstraintsScope.AmountModal(
             calculatorModalVisible = false
         },
         onCalculation = {
-            amount = if (currency.isNotEmpty()) it.format(currency) else it.format(decimalCountMax)
+            amount = if (currency.isNotEmpty()) {
+                it.formatEditable(currency)
+            } else {
+                it.format(decimalCountMax)
+            }
         }
     )
 }

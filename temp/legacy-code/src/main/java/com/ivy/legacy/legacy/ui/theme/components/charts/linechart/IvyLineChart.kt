@@ -1,5 +1,6 @@
 package com.ivy.wallet.ui.theme.components.charts.linechart
 
+import com.ivy.base.number.NumberFormatting
 import android.text.TextPaint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -36,7 +37,6 @@ import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.Ivy
 import timber.log.Timber
-import java.text.DecimalFormat
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -688,7 +688,7 @@ private fun Preview_IvyChart() {
                 Month.monthsList()[it.toInt()].name.first().toString()
             },
             yLabel = {
-                DecimalFormat("#,###").format(it)
+                NumberFormatting.number(it, decimals = 0)
             }
         )
     }

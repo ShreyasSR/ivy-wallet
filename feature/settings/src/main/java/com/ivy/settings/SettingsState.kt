@@ -1,6 +1,7 @@
 package com.ivy.settings
 
 import com.ivy.base.legacy.Theme
+import com.ivy.base.number.NumberFormat
 
 data class SettingsState(
     val currencyCode: String,
@@ -13,6 +14,7 @@ data class SettingsState(
     val treatTransfersAsIncomeExpense: Boolean,
     val autoFocusAccountSearch: Boolean,
     val autoFocusCategorySearch: Boolean,
+    val numberFormat: NumberFormat,
     val startDateOfMonth: String,
     val progressState: Boolean,
     val languageOptionVisible: Boolean

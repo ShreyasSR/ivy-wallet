@@ -23,7 +23,7 @@ import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.utils.amountToDoubleOrNull
-import com.ivy.legacy.utils.format
+import com.ivy.legacy.utils.formatEditable
 import com.ivy.legacy.utils.formatInputAmount
 import com.ivy.legacy.utils.localDecimalSeparator
 import com.ivy.legacy.utils.normalizeExpression
@@ -48,7 +48,7 @@ fun BoxWithConstraintsScope.CalculatorModal(
       onCalculation: (Double) -> Unit
 ) {
     var expression by remember(id, initialAmount) {
-        mutableStateOf(initialAmount?.format(currency) ?: "")
+        mutableStateOf(initialAmount?.formatEditable(currency) ?: "")
     }
 
     IvyModal(
@@ -151,7 +151,7 @@ fun BoxWithConstraintsScope.CalculatorModal(
                 ) {
                     val result = calculate(expression)
                     if (result != null) {
-                        expression = result.format(currency)
+                        expression = result.formatEditable(currency)
                     }
                 }
             },

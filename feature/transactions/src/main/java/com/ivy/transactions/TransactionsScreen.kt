@@ -643,6 +643,21 @@ private fun Header(
 
         ItemFolderPath(account = account, category = category, tint = contrastColor)
 
+        val mergeSource = when {
+            account != null -> MergeSource(account.id, account.name, isAccount = true)
+            category != null ->
+                MergeSource(category.id.value, category.name.value, isAccount = false)
+
+            else -> null
+        }
+        if (mergeSource != null) {
+            MergeButton(
+                modifier = Modifier.padding(start = 32.dp, top = 4.dp, bottom = 8.dp),
+                source = mergeSource,
+                contentColor = contrastColor
+            )
+        }
+
         BalanceRow(
             modifier = Modifier
                 .padding(start = 32.dp)

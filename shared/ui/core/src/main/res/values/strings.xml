@@ -238,6 +238,12 @@
     <string name="decimals_never">Never show (amounts are still saved in full)</string>
     <string name="short_amounts">Short large amounts</string>
     <string name="short_off">Off (full number)</string>
+    <string name="merge_into">Merge into…</string>
+    <string name="merge_title">Merge \"%1$s\" into</string>
+    <string name="merge_confirm_title">Merge \"%1$s\" into \"%2$s\"?</string>
+    <string name="merge_confirm">%1$d transactions move to \"%2$s\" and \"%3$s\" is deleted. Planned payments, budgets and loans follow. This can\'t be undone, so back up your data first.</string>
+    <string name="merge_transfers">%1$d transfers between the two will be removed, as they would become transfers to the same account.</string>
+    <string name="merge">Merge</string>
     <string name="organize_folders">Organize folders</string>
     <string name="new_folder">New folder</string>
     <string name="rename_folder">Rename folder</string>

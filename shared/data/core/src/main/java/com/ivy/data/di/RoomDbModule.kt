@@ -2,6 +2,7 @@ package com.ivy.data.di
 
 import android.content.Context
 import com.ivy.data.db.IvyRoomDatabase
+import com.ivy.data.db.dao.write.MergeDao
 import com.ivy.data.db.dao.read.AccountDao
 import com.ivy.data.db.dao.read.BudgetDao
 import com.ivy.data.db.dao.read.CategoryDao
@@ -59,6 +60,11 @@ object RoomDbModule {
     @Provides
     fun provideTransactionDao(db: IvyRoomDatabase): TransactionDao {
         return db.transactionDao
+    }
+
+    @Provides
+    fun provideMergeDao(db: IvyRoomDatabase): MergeDao {
+        return db.mergeDao
     }
 
     @Provides

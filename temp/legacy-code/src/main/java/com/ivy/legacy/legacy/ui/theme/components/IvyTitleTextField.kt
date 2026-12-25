@@ -52,6 +52,7 @@ fun ColumnScope.IvyTitleTextField(
         capitalization = KeyboardCapitalization.Sentences
     ),
     keyboardActions: KeyboardActions? = null,
+    singleLine: Boolean = false,
     onValueChanged: (TextFieldValue) -> Unit
 ) {
     val isEmpty = value.text.isBlank()
@@ -84,7 +85,7 @@ fun ColumnScope.IvyTitleTextField(
                 fontWeight = FontWeight.Black,
                 textAlign = TextAlign.Start
             ),
-            singleLine = false,
+            singleLine = singleLine,
             cursorBrush = SolidColor(UI.colors.pureInverse),
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,

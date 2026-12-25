@@ -17,5 +17,8 @@ sealed interface CategoriesScreenEvent {
     data class OnSortOrderModalVisible(val visible: Boolean) : CategoriesScreenEvent
     data class OnCategoryModalVisible(val categoryModalData: CategoryModalData?) :
         CategoriesScreenEvent
+    data class OnPeriodChange(val period: com.ivy.legacy.data.model.TimePeriod?) :
+        CategoriesScreenEvent
+
     data class OnSearchQueryUpdate(val queryString: String) : CategoriesScreenEvent
 }

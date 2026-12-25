@@ -95,6 +95,8 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         hideIncome = uiState.hideIncome,
         progressState = uiState.progressState,
         treatTransfersAsIncomeExpense = uiState.treatTransfersAsIncomeExpense,
+        autoFocusAccountSearch = uiState.autoFocusAccountSearch,
+        autoFocusCategorySearch = uiState.autoFocusCategorySearch,
         nameLocalAccount = uiState.name,
         startDateOfMonth = uiState.startDateOfMonth.toInt(),
         languageOptionVisible = uiState.languageOptionVisible,
@@ -128,6 +130,12 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetTreatTransfersAsIncExp = {
             viewModel.onEvent(SettingsEvent.SetTransfersAsIncomeExpense(it))
         },
+        onSetAutoFocusAccountSearch = {
+            viewModel.onEvent(SettingsEvent.SetAutoFocusAccountSearch(it))
+        },
+        onSetAutoFocusCategorySearch = {
+            viewModel.onEvent(SettingsEvent.SetAutoFocusCategorySearch(it))
+        },
         onDeleteAllUserData = {
             viewModel.onEvent(SettingsEvent.DeleteAllUserData)
         },
@@ -157,6 +165,8 @@ private fun BoxWithConstraintsScope.UI(
     hideIncome: Boolean = false,
     progressState: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
+    autoFocusAccountSearch: Boolean = true,
+    autoFocusCategorySearch: Boolean = true,
     onSetName: (String) -> Unit = {},
     onBackupData: () -> Unit = {},
     onExportToCSV: () -> Unit = {},
@@ -166,6 +176,8 @@ private fun BoxWithConstraintsScope.UI(
     onSetHideCurrentBalance: (Boolean) -> Unit = {},
     onSetHideIncome: (Boolean) -> Unit = {},
     onSetStartDateOfMonth: (Int) -> Unit = {},
+    onSetAutoFocusAccountSearch: (Boolean) -> Unit = {},
+    onSetAutoFocusCategorySearch: (Boolean) -> Unit = {},
     onDeleteAllUserData: () -> Unit = {},
     onDeleteCloudUserData: () -> Unit = {},
     onSwitchLanguage: () -> Unit = {}
@@ -372,6 +384,26 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.transfers_as_income_expense),
                 description = stringResource(R.string.transfers_as_income_expense_description),
                 icon = R.drawable.ic_custom_transfer_m
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            AppSwitch(
+                lockApp = autoFocusAccountSearch,
+                onSetLockApp = onSetAutoFocusAccountSearch,
+                text = stringResource(R.string.auto_focus_account_search),
+                description = stringResource(R.string.auto_focus_account_search_description),
+                icon = R.drawable.ic_search
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            AppSwitch(
+                lockApp = autoFocusCategorySearch,
+                onSetLockApp = onSetAutoFocusCategorySearch,
+                text = stringResource(R.string.auto_focus_category_search),
+                description = stringResource(R.string.auto_focus_category_search_description),
+                icon = R.drawable.ic_search
             )
 
             Spacer(Modifier.height(12.dp))

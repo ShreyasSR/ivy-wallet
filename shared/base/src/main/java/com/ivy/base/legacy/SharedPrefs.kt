@@ -25,6 +25,8 @@ class SharedPrefs @Inject constructor(
         const val HIDE_CURRENT_BALANCE = "hide_current_balance"
         const val HIDE_INCOME = "hide_income"
         const val TRANSFERS_AS_INCOME_EXPENSE = "transfers_as_inc_exp"
+        const val AUTO_FOCUS_ACCOUNT_SEARCH = "auto_focus_account_search"
+        const val AUTO_FOCUS_CATEGORY_SEARCH = "auto_focus_category_search"
         // ----------------------------- App Settings -----------------------------------------------
 
         // -------------------------------- Customer Journey ----------------------------------------
@@ -33,6 +35,9 @@ class SharedPrefs @Inject constructor(
 
         // ----------------------------- Others -----------------------------------------------
         const val CATEGORY_SORT_ORDER = "categorySortOrder"
+        const val CATEGORY_FOLDERS = "category_folders"
+        const val ACCOUNT_FOLDERS = "account_folders"
+        const val CATEGORIES_SHOW_CURRENT_MONTH = "categories_show_current_month"
         const val DATA_BACKUP_COMPLETED = "data_backup_completed"
     }
 

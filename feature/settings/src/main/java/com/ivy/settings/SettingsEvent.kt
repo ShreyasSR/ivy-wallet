@@ -15,6 +15,8 @@ sealed interface SettingsEvent {
     data class SetTransfersAsIncomeExpense(val treatTransfersAsIncomeExpense: Boolean) :
         SettingsEvent
 
+    data class SetAutoFocusAccountSearch(val autoFocus: Boolean) : SettingsEvent
+    data class SetAutoFocusCategorySearch(val autoFocus: Boolean) : SettingsEvent
     data class SetStartDateOfMonth(val startDate: Int) : SettingsEvent
     data object DeleteCloudUserData : SettingsEvent
     data object DeleteAllUserData : SettingsEvent

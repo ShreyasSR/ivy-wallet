@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -34,6 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ivy.base.folder.FolderKind
+import com.ivy.base.folder.FolderStore
+import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.Transaction
 import com.ivy.base.legacy.TransactionHistoryItem
@@ -72,6 +76,7 @@ import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
 import com.ivy.ui.rememberScrollPositionListState
 import com.ivy.wallet.domain.pure.data.IncomeExpensePair
+import com.ivy.wallet.ui.folder.FolderPathLabel
 import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.GreenDark
 import com.ivy.wallet.ui.theme.components.BalanceRow
@@ -636,6 +641,8 @@ private fun Header(
             showCategoryModal = showCategoryModal
         )
 
+        ItemFolderPath(account = account, category = category, tint = contrastColor)
+
         BalanceRow(
             modifier = Modifier
                 .padding(start = 32.dp)
@@ -725,6 +732,34 @@ private fun Header(
         }
 
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun ItemFolderPath(
+    account: Account?,
+    category: Category?,
+    tint: Color,
+) {
+    val context = LocalContext.current
+    val path = remember(account?.id, category?.id) {
+        val store = FolderStore(SharedPrefs(context))
+        when {
+            account != null ->
+                store.load(FolderKind.Accounts).pathName(account.id.toString())
+
+            category != null ->
+                store.load(FolderKind.Categories).pathName(category.id.value.toString())
+
+            else -> null
+        }
+    }
+    if (path != null) {
+        FolderPathLabel(
+            modifier = Modifier.padding(start = 32.dp, top = 4.dp, bottom = 4.dp),
+            path = path,
+            tint = tint
+        )
     }
 }
 

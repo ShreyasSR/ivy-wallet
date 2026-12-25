@@ -20,7 +20,6 @@ import com.ivy.data.db.dao.read.TagAssociationDao
 import com.ivy.data.db.dao.read.TagDao
 import com.ivy.data.db.dao.read.TransactionDao
 import com.ivy.data.db.dao.write.WriteBudgetDao
-import com.ivy.data.db.dao.write.WriteCategoryDao
 import com.ivy.data.db.dao.write.WriteLoanDao
 import com.ivy.data.db.dao.write.WriteLoanRecordDao
 import com.ivy.data.db.dao.write.WritePlannedPaymentRuleDao
@@ -30,7 +29,9 @@ import com.ivy.data.db.dao.write.WriteTagDao
 import com.ivy.data.db.dao.write.WriteTransactionDao
 import com.ivy.data.file.FileSystem
 import com.ivy.data.repository.AccountRepository
+import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.mapper.AccountMapper
+import com.ivy.data.repository.mapper.CategoryMapper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.async
@@ -57,7 +58,8 @@ class BackupDataUseCase @Inject constructor(
     private val sharedPrefs: SharedPrefs,
     private val accountRepository: AccountRepository,
     private val accountMapper: AccountMapper,
-    private val categoryWriter: WriteCategoryDao,
+    private val categoryRepository: CategoryRepository,
+    private val categoryMapper: CategoryMapper,
     private val settingsWriter: WriteSettingsDao,
     private val budgetWriter: WriteBudgetDao,
     private val loanWriter: WriteLoanDao,
@@ -140,6 +142,17 @@ class BackupDataUseCase @Inject constructor(
 
         hashmap[SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE] =
             sharedPrefs.getBoolean(SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE, false).toString()
+
+        hashmap[SharedPrefs.AUTO_FOCUS_ACCOUNT_SEARCH] =
+            sharedPrefs.getBoolean(SharedPrefs.AUTO_FOCUS_ACCOUNT_SEARCH, true).toString()
+
+        hashmap[SharedPrefs.AUTO_FOCUS_CATEGORY_SEARCH] =
+            sharedPrefs.getBoolean(SharedPrefs.AUTO_FOCUS_CATEGORY_SEARCH, true).toString()
+
+        listOf(SharedPrefs.CATEGORY_FOLDERS, SharedPrefs.ACCOUNT_FOLDERS).forEach { key ->
+            val folders = sharedPrefs.getString(key, null)
+            if (!folders.isNullOrBlank()) hashmap[key] = folders
+        }
 
         return hashmap
     }
@@ -258,8 +271,14 @@ class BackupDataUseCase @Inject constructor(
                 accountRepository.saveMany(domainAccounts)
             }
             val budgets = async { budgetWriter.saveMany(completeData.budgets) }
-            val categories =
-                async { categoryWriter.saveMany(completeData.categories) }
+            val categories = async {
+                val domainCategories = with(categoryMapper) {
+                    completeData.categories.mapNotNull { entity ->
+                        entity.toDomain().getOrNull()
+                    }
+                }
+                categoryRepository.saveMany(domainCategories)
+            }
             accounts.await()
             budgets.await()
             categories.await()
@@ -307,6 +326,21 @@ class BackupDataUseCase @Inject constructor(
                             ?: "false"
                         ).toBoolean()
             )
+
+            sharedPrefs.putBoolean(
+                SharedPrefs.AUTO_FOCUS_ACCOUNT_SEARCH,
+                (completeData.sharedPrefs[SharedPrefs.AUTO_FOCUS_ACCOUNT_SEARCH] ?: "true").toBoolean()
+            )
+
+            sharedPrefs.putBoolean(
+                SharedPrefs.AUTO_FOCUS_CATEGORY_SEARCH,
+                (completeData.sharedPrefs[SharedPrefs.AUTO_FOCUS_CATEGORY_SEARCH] ?: "true").toBoolean()
+            )
+
+            // backups without folders keep the current ones
+            listOf(SharedPrefs.CATEGORY_FOLDERS, SharedPrefs.ACCOUNT_FOLDERS).forEach { key ->
+                completeData.sharedPrefs[key]?.let { sharedPrefs.putString(key, it) }
+            }
 
             plannedPayments.await()
             settings.await()

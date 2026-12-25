@@ -71,7 +71,9 @@ fun ColumnScope.Title(
             onNext = {
                 onNext()
             }
-        )
+        ),
+        // multi-line fields show Enter instead of Next on many keyboards
+        singleLine = true
     ) {
         setTitleTextFieldValue(it)
         onTitleChanged(it.text)

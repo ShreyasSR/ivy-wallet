@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,18 +33,20 @@ fun SearchInput(
     showClearIcon: Boolean = true,
     onSetSearchQueryTextField: (TextFieldValue) -> Unit
 ) {
+    val searchFocus = remember { FocusRequester() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(UI.shapes.rFull)
             .background(UI.colors.pure)
-            .border(1.dp, Gray, UI.shapes.rFull),
+            .border(1.dp, Gray, UI.shapes.rFull)
+            .clickable { searchFocus.requestFocus() },
         verticalAlignment = Alignment.CenterVertically
     ) {
         IvyIcon(icon = R.drawable.ic_search, modifier = Modifier.weight(1f))
 
-        val searchFocus = FocusRequester()
         IvyBasicTextField(
             modifier = Modifier
                 .weight(5f)

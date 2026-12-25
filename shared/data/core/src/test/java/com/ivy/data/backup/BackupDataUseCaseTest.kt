@@ -14,9 +14,11 @@ import com.ivy.data.db.dao.fake.FakeTagAssociationDao
 import com.ivy.data.db.dao.fake.FakeTagDao
 import com.ivy.data.db.dao.fake.FakeTransactionDao
 import com.ivy.data.repository.AccountRepository
+import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.CurrencyRepository
 import com.ivy.data.repository.fake.fakeRepositoryMemoFactory
 import com.ivy.data.repository.mapper.AccountMapper
+import com.ivy.data.repository.mapper.CategoryMapper
 import com.ivy.data.testResource
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
@@ -35,7 +37,14 @@ class BackupDataUseCaseTest {
         loanDao: FakeLoanDao = FakeLoanDao(),
         loanRecordDao: FakeLoanRecordDao = FakeLoanRecordDao(),
         tagDao: FakeTagDao = FakeTagDao(),
-        tagAssociationDao: FakeTagAssociationDao = FakeTagAssociationDao()
+        tagAssociationDao: FakeTagAssociationDao = FakeTagAssociationDao(),
+        categoryRepository: CategoryRepository = CategoryRepository(
+            categoryDao = categoryDao,
+            writeCategoryDao = categoryDao,
+            mapper = CategoryMapper(),
+            dispatchersProvider = TestDispatchersProvider,
+            memoFactory = fakeRepositoryMemoFactory(),
+        ),
     ): BackupDataUseCase {
         val accountMapper = AccountMapper(
             CurrencyRepository(
@@ -62,7 +71,8 @@ class BackupDataUseCaseTest {
             transactionDao = transactionDao,
             transactionWriter = transactionDao,
             settingsDao = settingsDao,
-            categoryWriter = categoryDao,
+            categoryRepository = categoryRepository,
+            categoryMapper = CategoryMapper(),
             settingsWriter = settingsDao,
             budgetWriter = budgetDao,
             loanWriter = loanDao,
@@ -114,5 +124,31 @@ class BackupDataUseCaseTest {
     @Test
     fun `backup compatibility with 450 (150)`() = runTest {
         backupTestCase("450-150")
+    }
+
+    @Test
+    fun `imported categories are visible after categories were already loaded`() = runTest {
+        // given
+        val categoryDao = FakeCategoryDao()
+        val categoryRepository = CategoryRepository(
+            categoryDao = categoryDao,
+            writeCategoryDao = categoryDao,
+            mapper = CategoryMapper(),
+            dispatchersProvider = TestDispatchersProvider,
+            memoFactory = fakeRepositoryMemoFactory(),
+        )
+        val useCase = newBackupDataUseCase(
+            categoryDao = categoryDao,
+            categoryRepository = categoryRepository,
+        )
+        categoryRepository.findAll()
+
+        // when
+        val result = useCase.importJson(
+            testResource("backups/450-150.json").readText(Charsets.UTF_16)
+        )
+
+        // then
+        categoryRepository.findAll().size shouldBe result.categoriesImported
     }
 }

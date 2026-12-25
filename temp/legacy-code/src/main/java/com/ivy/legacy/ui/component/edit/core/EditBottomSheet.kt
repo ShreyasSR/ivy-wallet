@@ -44,11 +44,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ivy.legacy.datamodel.Account
+import com.ivy.base.model.TransactionType
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
+import com.ivy.design.utils.thenIf
 import com.ivy.frp.test.TestingContext
 import com.ivy.legacy.IvyWalletPreview
+import com.ivy.legacy.datamodel.Account
 import com.ivy.legacy.ivyWalletCtx
 import com.ivy.legacy.utils.addKeyboardListener
 import com.ivy.legacy.utils.clickableNoIndication
@@ -60,14 +62,13 @@ import com.ivy.legacy.utils.keyboardOnlyWindowInsets
 import com.ivy.legacy.utils.lerp
 import com.ivy.legacy.utils.navigationBarInsets
 import com.ivy.legacy.utils.onScreenStart
-import com.ivy.legacy.utils.springBounce
-import com.ivy.design.utils.thenIf
-import com.ivy.legacy.utils.verticalSwipeListener
-import com.ivy.base.model.TransactionType
 import com.ivy.legacy.utils.rememberInteractionSource
 import com.ivy.legacy.utils.rememberSwipeListenerState
+import com.ivy.legacy.utils.springBounce
+import com.ivy.legacy.utils.verticalSwipeListener
 import com.ivy.ui.R
 import com.ivy.wallet.domain.data.IvyCurrency
+import com.ivy.wallet.ui.folder.FolderPathLabel
 import com.ivy.wallet.ui.theme.Gradient
 import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.GreenDark
@@ -86,10 +87,10 @@ import com.ivy.wallet.ui.theme.modal.ModalSave
 import com.ivy.wallet.ui.theme.modal.ModalSet
 import com.ivy.wallet.ui.theme.modal.edit.AmountModal
 import com.ivy.wallet.ui.theme.toComposeColor
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
-import kotlin.math.roundToInt
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 const val SWIPE_UP_EXPANDED_THRESHOLD = 200
@@ -115,6 +116,8 @@ fun BoxWithConstraintsScope.EditBottomSheet(
     modifier: Modifier = Modifier, // Modifier comes after other parameters
     convertedAmount: Double? = null,
     convertedAmountCurrencyCode: String? = null,
+    chooseAccountsOnStart: Boolean = false,
+    onChooseStartAccounts: () -> Unit = {},
 ) {
     val rootView = LocalView.current
     var keyboardShown by remember { mutableStateOf(false) }
@@ -139,6 +142,11 @@ fun BoxWithConstraintsScope.EditBottomSheet(
     )
 
     var bottomBarHeight by remember { mutableIntStateOf(0) }
+    val accountPicker = rememberAccountPickerState(chooseAccountsOnStart, onChooseStartAccounts)
+    val openAccountPicker: (AccountPicker) -> Unit = {
+        hideKeyboard(rootView)
+        accountPicker.picking = it
+    }
 
     var internalExpanded by remember { mutableStateOf(true) }
     val expanded = internalExpanded && !keyboardShown
@@ -212,7 +220,8 @@ fun BoxWithConstraintsScope.EditBottomSheet(
             toAccount = toAccount,
             onSelectedAccountChanged = onSelectedAccountChanged,
             onToAccountChanged = onToAccountChanged,
-            onAddNewAccount = onAddNewAccount
+            onAddNewAccount = onAddNewAccount,
+            onSearchAccounts = openAccountPicker
         )
 
         val spacerAboveAmount = lerp(40, 16, percentCollapsed)
@@ -300,6 +309,7 @@ fun BoxWithConstraintsScope.EditBottomSheet(
                 selectedAccount = selectedAccount,
                 onSelectedAccountChanged = onSelectedAccountChanged,
                 onAddNewAccount = onAddNewAccount,
+                onSearch = { openAccountPicker(AccountPicker.From) },
                 childrenTestTag = "amount_modal_account"
             )
         },
@@ -310,6 +320,16 @@ fun BoxWithConstraintsScope.EditBottomSheet(
     ) {
         onAmountChanged(it)
     }
+
+    AccountPickerModal(
+        state = accountPicker,
+        type = type,
+        accounts = accounts,
+        selectedAccount = selectedAccount,
+        toAccount = toAccount,
+        onSelectedAccountChange = onSelectedAccountChanged,
+        onToAccountChange = onToAccountChanged
+    )
 }
 
 @Composable
@@ -459,6 +479,7 @@ private fun SheetHeader(
     onSelectedAccountChanged: (Account) -> Unit,
     onToAccountChanged: (Account) -> Unit,
     onAddNewAccount: () -> Unit,
+    onSearchAccounts: (AccountPicker) -> Unit,
 ) {
     if (percentExpanded > 0.01f) {
         Column(
@@ -496,6 +517,7 @@ private fun SheetHeader(
                 selectedAccount = selectedAccount,
                 onSelectedAccountChanged = onSelectedAccountChanged,
                 onAddNewAccount = onAddNewAccount,
+                onSearch = { onSearchAccounts(AccountPicker.From) },
                 childrenTestTag = "from_account"
             )
 
@@ -518,6 +540,7 @@ private fun SheetHeader(
                     selectedAccount = toAccount,
                     onSelectedAccountChanged = onToAccountChanged,
                     onAddNewAccount = onAddNewAccount,
+                    onSearch = { onSearchAccounts(AccountPicker.To) },
                     childrenTestTag = "to_account",
                 )
             }
@@ -531,9 +554,10 @@ private fun AccountsRow(
     accounts: List<Account>,
     selectedAccount: Account?,
     onSelectedAccountChanged: (Account) -> Unit,
+    onAddNewAccount: () -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     childrenTestTag: String? = null,
-    onAddNewAccount: () -> Unit,
 ) {
     val lazyState = rememberLazyListState()
 
@@ -545,50 +569,63 @@ private fun AccountsRow(
                     if (TestingContext.inTest) return@launch // breaks UI tests
 
                     lazyState.scrollToItem(
-                        index = selectedIndex, // +1 because Spacer width 24.dp
+                        index = (selectedIndex - 1).coerceAtLeast(0),
                     )
                 }
             }
         }
     }
 
-    LazyRow(
+    Row(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        state = lazyState
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        item {
-            Spacer(Modifier.width(24.dp))
-        }
+        Spacer(Modifier.width(24.dp))
 
-        itemsIndexed(accounts) { _, account ->
-            Account(
-                account = account,
-                selected = selectedAccount == account,
-                testTag = childrenTestTag ?: "account"
-            ) {
-                onSelectedAccountChanged(account)
+        CircleButton(
+            modifier = Modifier.testTag("search_accounts"),
+            icon = R.drawable.ic_search,
+            onClick = onSearch
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        LazyRow(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            state = lazyState
+        ) {
+            itemsIndexed(accounts) { _, account ->
+                Account(
+                    account = account,
+                    selected = selectedAccount == account,
+                    testTag = childrenTestTag ?: "account",
+                    folderPath = null
+                ) {
+                    onSelectedAccountChanged(account)
+                }
+                Spacer(Modifier.width(8.dp))
             }
-            Spacer(Modifier.width(8.dp))
-        }
 
-        item {
-            AddAccount {
-                onAddNewAccount()
+            item {
+                AddAccount {
+                    onAddNewAccount()
+                }
             }
-        }
 
-        item {
-            Spacer(Modifier.width(24.dp))
+            item {
+                Spacer(Modifier.width(24.dp))
+            }
         }
     }
 }
 
 @Composable
-private fun Account(
+internal fun Account(
     account: Account,
     selected: Boolean,
     testTag: String,
+    folderPath: String?,
     onClick: () -> Unit
 ) {
     val accountColor = account.color.toComposeColor()
@@ -622,14 +659,26 @@ private fun Account(
 
         Spacer(Modifier.width(4.dp))
 
-        Text(
-            modifier = Modifier.padding(vertical = 10.dp),
-            text = account.name,
-            style = UI.typo.b2.style(
-                color = textColor,
-                fontWeight = FontWeight.ExtraBold
+        Column {
+            Text(
+                modifier = Modifier.padding(
+                    top = 10.dp,
+                    bottom = if (folderPath == null) 10.dp else 0.dp
+                ),
+                text = account.name,
+                style = UI.typo.b2.style(
+                    color = textColor,
+                    fontWeight = FontWeight.ExtraBold
+                )
             )
-        )
+            if (folderPath != null) {
+                FolderPathLabel(
+                    modifier = Modifier.padding(bottom = 6.dp),
+                    path = folderPath,
+                    tint = textColor
+                )
+            }
+        }
 
         Spacer(Modifier.width(24.dp))
     }

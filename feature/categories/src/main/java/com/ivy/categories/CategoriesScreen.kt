@@ -21,14 +21,17 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,10 +43,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import com.ivy.legacy.IvyWalletPreview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ivy.base.folder.FolderKind
 import com.ivy.base.legacy.Theme
 import com.ivy.data.model.Category
 import com.ivy.data.model.CategoryId
@@ -52,6 +55,7 @@ import com.ivy.data.model.primitive.IconAsset
 import com.ivy.data.model.primitive.NotBlankTrimmedString
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
+import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.ui.SearchInput
 import com.ivy.legacy.utils.balancePrefix
 import com.ivy.legacy.utils.compactBalancePrefix
@@ -64,6 +68,18 @@ import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
 import com.ivy.ui.rememberScrollPositionListState
 import com.ivy.wallet.domain.data.SortOrder
+import com.ivy.wallet.ui.folder.AddFolderButton
+import com.ivy.wallet.ui.folder.FolderBreadcrumb
+import com.ivy.wallet.ui.folder.FolderCard
+import com.ivy.wallet.ui.folder.FolderItem
+import com.ivy.wallet.ui.folder.FolderPageState
+import com.ivy.wallet.ui.folder.FolderPathLabel
+import com.ivy.wallet.ui.folder.FolderPeriodModal
+import com.ivy.wallet.ui.folder.FolderPeriodPicker
+import com.ivy.wallet.ui.folder.FolderTotals
+import com.ivy.wallet.ui.folder.ShowCurrentMonthSwitch
+import com.ivy.wallet.ui.folder.MoveButton
+import com.ivy.wallet.ui.folder.rememberFolderPageState
 import com.ivy.wallet.ui.theme.Gradient
 import com.ivy.wallet.ui.theme.GradientGreen
 import com.ivy.wallet.ui.theme.Green
@@ -101,11 +117,13 @@ fun BoxWithConstraintsScope.CategoriesScreen(screen: CategoriesScreen) {
     )
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun BoxWithConstraintsScope.UI(
     state: CategoriesScreenState = CategoriesScreenState(
         compactCategoriesModeEnabled = false,
-        showCategorySearchBar = false
+        showCategorySearchBar = false,
+        searchQuery = ""
     ),
     onEvent: (CategoriesScreenEvent) -> Unit = {}
 ) {
@@ -121,6 +139,13 @@ private fun BoxWithConstraintsScope.UI(
                 ?: 0
         )
     }
+    val folders = rememberFolderPageState(FolderKind.Categories)
+    val search = state.searchQuery.trim()
+    val latestOnEvent by rememberUpdatedState(onEvent)
+    LaunchedEffect(folders.period) {
+        latestOnEvent(CategoriesScreenEvent.OnPeriodChange(folders.period))
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -148,6 +173,14 @@ private fun BoxWithConstraintsScope.UI(
                 Spacer(Modifier.weight(1f))
 
                 CircleButtonFilled(
+                    icon = R.drawable.ic_vue_files_folder,
+                    onClick = folders::organize,
+                    clickAreaPadding = 12.dp
+                )
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                CircleButtonFilled(
                     icon = R.drawable.ic_sort_by_alpha_24,
                     onClick = {
                         onEvent(CategoriesScreenEvent.OnSortOrderModalVisible(visible = true))
@@ -166,15 +199,32 @@ private fun BoxWithConstraintsScope.UI(
 
             if (state.showCategorySearchBar) {
                 Spacer(Modifier.height(16.dp))
-                SearchField(onSearch = { onEvent(CategoriesScreenEvent.OnSearchQueryUpdate(it)) })
+                SearchField(
+                    query = state.searchQuery,
+                    onSearch = { onEvent(CategoriesScreenEvent.OnSearchQueryUpdate(it)) }
+                )
             }
             Spacer(Modifier.height(16.dp))
         }
 
-        items(state.categories, key = { it.category.id.value }) { categoryData ->
+        // filtered only for display: reordering and sorting need the full list
+        val visibleCategories = state.categories.filter {
+            folders.isVisible(it.category.id.value.toString(), it.category.name.value, search)
+        }
+        folderItems(folders, search, state)
+        items(visibleCategories, key = { it.category.id.value }) { categoryData ->
+            Box(contentAlignment = Alignment.TopEnd) {
+            // the card emits its own spacer, the column keeps it above
+            Column {
             CategoryCard(
                 currency = state.baseCurrency,
                 categoryData = categoryData,
+                customPeriod = folders.period != null,
+                folderPath = if (search.isEmpty()) {
+                    null
+                } else {
+                    folders.tree.pathName(categoryData.category.id.value.toString())
+                },
                 compactModeEnabled = state.compactCategoriesModeEnabled,
                 onLongClick = {
                     onEvent(CategoriesScreenEvent.OnReorderModalVisible(true))
@@ -186,6 +236,17 @@ private fun BoxWithConstraintsScope.UI(
                         categoryId = categoryData.category.id.value
                     )
                 )
+            }
+            }
+            MoveButton(
+                modifier = Modifier.padding(top = 28.dp, end = 28.dp),
+                tint = findContrastTextColor(categoryData.category.color.value.toComposeColor())
+            ) {
+                folders.moveItem(
+                    categoryData.category.id.value.toString(),
+                    categoryData.category.name.value
+                )
+            }
             }
         }
 
@@ -204,6 +265,14 @@ private fun BoxWithConstraintsScope.UI(
         onClose = {
             nav.back()
         },
+    )
+
+    FolderPeriodModal(folders)
+
+    folders.Dialogs(
+        items = state.categories.map {
+            FolderItem(it.category.id.value.toString(), it.category.name.value)
+        }
     )
 
     ReorderModalSingleType(
@@ -253,10 +322,68 @@ private fun BoxWithConstraintsScope.UI(
     )
 }
 
+private fun LazyListScope.folderItems(
+    folders: FolderPageState,
+    search: String,
+    state: CategoriesScreenState,
+) {
+    if (search.isEmpty()) {
+        item {
+            FolderBreadcrumb(tree = folders.tree, folderId = folders.folderId, onOpen = folders::open)
+            AddFolderButton(folders)
+        }
+    }
+    item {
+        ShowCurrentMonthSwitch(folders)
+        if (!folders.showCurrentMonth) {
+            FolderPeriodPicker(folders)
+        }
+        if (search.isEmpty()) {
+            val openId = folders.folderId
+            if (openId != null) {
+                val inside = state.categories.filter {
+                    folders.tree.isWithin(
+                        folders.tree.folderOf(it.category.id.value.toString()),
+                        openId
+                    )
+                }
+                val income = inside.sumOf { it.monthlyIncome }.format(state.baseCurrency)
+                val expenses = inside.sumOf { it.monthlyExpenses }.format(state.baseCurrency)
+                FolderTotals(
+                    income = "$income ${state.baseCurrency}",
+                    expenses = "$expenses ${state.baseCurrency}"
+                )
+            }
+        }
+    }
+    items(folders.visibleFolders(search), key = { "folder_${it.id}" }) { folder ->
+        val inFolder = state.categories.filter {
+            folders.isInside(it.category.id.value.toString(), folder)
+        }
+        val income = inFolder.sumOf { it.monthlyIncome }.format(state.baseCurrency)
+        val expenses = inFolder.sumOf { it.monthlyExpenses }.format(state.baseCurrency)
+        val currentMonth = folders.period == null
+        val incomeLabel = if (currentMonth) R.string.month_income else R.string.income
+        val expensesLabel = if (currentMonth) R.string.month_expenses else R.string.expenses
+        FolderCard(
+            modifier = Modifier.padding(top = 12.dp),
+            name = folder.name,
+            itemCount = inFolder.size,
+            summary = "${stringResource(incomeLabel)}: $income ${state.baseCurrency}\n" +
+                "${stringResource(expensesLabel)}: $expenses ${state.baseCurrency}",
+            onMove = { folders.moveFolder(folder) }
+        ) {
+            folders.open(folder.id)
+        }
+    }
+}
+
 @Composable
 private fun CategoryCard(
     currency: String,
     categoryData: CategoryData,
+    folderPath: String?,
+    customPeriod: Boolean,
     compactModeEnabled: Boolean,
     onLongClick: () -> Unit,
     onClick: () -> Unit
@@ -265,7 +392,7 @@ private fun CategoryCard(
 
     if (!compactModeEnabled) {
         Spacer(Modifier.height(16.dp))
-        DefaultCategoryCard(onClick, categoryData, currency)
+        DefaultCategoryCard(onClick, categoryData, currency, folderPath, customPeriod)
     } else {
         Spacer(Modifier.height(8.dp))
         CompactCategoryCard(
@@ -281,7 +408,9 @@ private fun CategoryCard(
 private fun DefaultCategoryCard(
     onClick: () -> Unit,
     categoryData: CategoryData,
-    currency: String
+    currency: String,
+    folderPath: String?,
+    customPeriod: Boolean
 ) {
     Column(
         modifier = Modifier
@@ -296,7 +425,8 @@ private fun DefaultCategoryCard(
         CategoryHeader(
             categoryData = categoryData,
             currency = currency,
-            contrastColor = findContrastTextColor(categoryData.category.color.value.toComposeColor())
+            contrastColor = findContrastTextColor(categoryData.category.color.value.toComposeColor()),
+            folderPath = folderPath
         )
 
         Spacer(Modifier.height(12.dp))
@@ -305,7 +435,8 @@ private fun DefaultCategoryCard(
         AddedSpent(
             currency = currency,
             monthlyIncome = categoryData.monthlyIncome,
-            monthlyExpenses = categoryData.monthlyExpenses
+            monthlyExpenses = categoryData.monthlyExpenses,
+            customPeriod = customPeriod
         )
 
         Spacer(Modifier.height(12.dp))
@@ -408,6 +539,7 @@ fun AddedSpent(
     dividerColor: Color = UI.colors.medium,
     center: Boolean = true,
     dividerSpacer: Dp? = null,
+    customPeriod: Boolean = false,
 
     ) {
     Row(
@@ -420,7 +552,7 @@ fun AddedSpent(
 
         LabelAmount(
             textColor = textColor,
-            label = stringResource(R.string.month_expenses),
+            label = stringResource(if (customPeriod) R.string.expenses else R.string.month_expenses),
             amount = monthlyExpenses,
             currency = currency,
             center = center
@@ -452,7 +584,7 @@ fun AddedSpent(
 
         LabelAmount(
             textColor = textColor,
-            label = stringResource(R.string.month_income),
+            label = stringResource(if (customPeriod) R.string.income else R.string.month_income),
             amount = monthlyIncome,
             currency = currency,
             center = center
@@ -502,6 +634,7 @@ private fun CategoryHeader(
     categoryData: CategoryData,
     currency: String,
     contrastColor: Color,
+    folderPath: String?,
 ) {
     val category = categoryData.category
     val balancePrefixValue = balancePrefix(
@@ -535,6 +668,14 @@ private fun CategoryHeader(
                     color = contrastColor,
                     fontWeight = FontWeight.ExtraBold
                 )
+            )
+        }
+
+        if (folderPath != null) {
+            FolderPathLabel(
+                modifier = Modifier.padding(start = 20.dp, top = 4.dp),
+                path = folderPath,
+                tint = contrastColor
             )
         }
 
@@ -705,6 +846,7 @@ private fun Preview(
             baseCurrency = "BGN",
             compactCategoriesModeEnabled = compactModeEnabled,
             showCategorySearchBar = displaySearchBarEnabled,
+            searchQuery = "",
             categories = persistentListOf(
                 CategoryData(
                     category = Category(
@@ -785,6 +927,7 @@ private fun PreviewWithSearchBarEnabled(
             baseCurrency = "BGN",
             compactCategoriesModeEnabled = compactModeEnabled,
             showCategorySearchBar = displaySearchBarEnabled,
+            searchQuery = "",
             categories = persistentListOf(
                 CategoryData(
                     category = Category(
@@ -855,10 +998,11 @@ private fun PreviewWithSearchBarEnabled(
 
 @Composable
 private fun SearchField(
+    query: String,
     onSearch: (String) -> Unit,
 ) {
     var searchQueryTextFieldValue by remember {
-        mutableStateOf(selectEndTextFieldValue(""))
+        mutableStateOf(selectEndTextFieldValue(query))
     }
 
     SearchInput(

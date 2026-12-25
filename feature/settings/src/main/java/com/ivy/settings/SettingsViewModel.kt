@@ -15,6 +15,9 @@ import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
+import com.ivy.base.number.NumberFormat
+import com.ivy.base.number.NumberFormatStore
+import com.ivy.base.number.NumberFormatting
 import com.ivy.data.backup.BackupDataUseCase
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
@@ -70,6 +73,7 @@ class SettingsViewModel @Inject constructor(
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
     private val autoFocusAccountSearch = mutableStateOf(true)
     private val autoFocusCategorySearch = mutableStateOf(true)
+    private val numberFormat = mutableStateOf(NumberFormatting.current)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
 
@@ -89,6 +93,7 @@ class SettingsViewModel @Inject constructor(
             treatTransfersAsIncomeExpense = getTreatTransfersAsIncomeExpense(),
             autoFocusAccountSearch = autoFocusAccountSearch.value,
             autoFocusCategorySearch = autoFocusCategorySearch.value,
+            numberFormat = numberFormat.value,
             startDateOfMonth = getStartDateOfMonth(),
             progressState = getProgressState(),
             hideIncome = getHideIncome(),
@@ -106,6 +111,7 @@ class SettingsViewModel @Inject constructor(
         initializeHideIncome()
         initializeTransfersAsIncomeExpense()
         initializeAutoFocusSearch()
+        numberFormat.value = NumberFormatting.current
         initializeStartDateOfMonth()
     }
 
@@ -243,6 +249,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetAutoFocusAccountSearch -> setAutoFocusAccountSearch(event.autoFocus)
             is SettingsEvent.SetAutoFocusCategorySearch -> setAutoFocusCategorySearch(event.autoFocus)
 
+            is SettingsEvent.SetNumberFormat -> setNumberFormat(event.format)
             is SettingsEvent.SetStartDateOfMonth -> setStartDateOfMonth(event.startDate)
 
             SettingsEvent.DeleteCloudUserData -> deleteCloudUserData()
@@ -385,6 +392,13 @@ class SettingsViewModel @Inject constructor(
     private fun setAutoFocusCategorySearch(autoFocus: Boolean) {
         autoFocusCategorySearch.value = autoFocus
         sharedPrefs.putBoolean(SharedPrefs.AUTO_FOCUS_CATEGORY_SEARCH, autoFocus)
+    }
+
+    private fun setNumberFormat(format: NumberFormat) {
+        numberFormat.value = format
+        NumberFormatting.current = format
+        NumberFormatStore.save(sharedPrefs, format)
+        refreshWidget(WalletBalanceWidgetReceiver::class.java)
     }
 
     private fun setStartDateOfMonth(startDate: Int) {

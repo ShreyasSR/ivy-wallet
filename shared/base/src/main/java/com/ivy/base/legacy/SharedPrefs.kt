@@ -25,6 +25,10 @@ class SharedPrefs @Inject constructor(
         const val HIDE_CURRENT_BALANCE = "hide_current_balance"
         const val HIDE_INCOME = "hide_income"
         const val TRANSFERS_AS_INCOME_EXPENSE = "transfers_as_inc_exp"
+        const val NUMBER_GROUPING = "number_grouping"
+        const val NUMBER_SEPARATORS = "number_separators"
+        const val NUMBER_DECIMALS = "number_decimals"
+        const val NUMBER_SHORT_STYLE = "number_short_style"
         const val AUTO_FOCUS_ACCOUNT_SEARCH = "auto_focus_account_search"
         const val AUTO_FOCUS_CATEGORY_SEARCH = "auto_focus_category_search"
         // ----------------------------- App Settings -----------------------------------------------

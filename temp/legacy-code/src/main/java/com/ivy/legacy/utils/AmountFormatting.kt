@@ -1,14 +1,12 @@
 package com.ivy.legacy.utils
 
+import com.ivy.base.number.NumberFormatting
 import com.ivy.wallet.domain.data.IvyCurrency
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.truncate
 
 const val MILLION = 1000000
-const val N_100K = 100000
 const val THOUSAND = 1000
 
 fun String.amountToDoubleOrNull(): Double? {
@@ -38,126 +36,40 @@ fun String.normalizeDecimalSeparator(): String {
 }
 
 fun localDecimalSeparator(): String {
-    return DecimalFormatSymbols.getInstance().decimalSeparator.toString()
+    return NumberFormatting.decimalSeparator().toString()
 }
 
 fun localGroupingSeparator(): String {
-    return DecimalFormatSymbols.getInstance().groupingSeparator.toString()
+    return NumberFormatting.groupingSeparator().toString()
 }
 
 // Display Formatting
-fun Double.format(digits: Int) = "%.${digits}f".format(this)
+fun Double.format(digits: Int) = NumberFormatting.number(this, decimals = digits, grouped = false)
 
 fun Double.format(currencyCode: String): String {
     return this.format(IvyCurrency.fromCode(currencyCode))
 }
 
 fun Double.format(currency: IvyCurrency?): String {
-    return if (currency?.isCrypto == true) {
-        val result = this.formatCrypto()
-        return when {
-            result.lastOrNull() == localDecimalSeparator().firstOrNull() -> {
-                val newResult = result.dropLast(1)
-                if (newResult.isEmpty()) "0" else newResult
-            }
+    return if (currency?.isCrypto == true) formatCrypto() else NumberFormatting.amount(this)
+}
 
-            result.isEmpty() -> {
-                "0"
-            }
-
-            else -> result
-        }
+/** For text fields: it's read back, so the decimals setting mustn't round it. */
+fun Double.formatEditable(currencyCode: String): String {
+    return if (IvyCurrency.fromCode(currencyCode)?.isCrypto == true) {
+        formatCrypto()
     } else {
-        formatFIAT()
+        NumberFormatting.editableAmount(this)
     }
 }
 
-fun Double.formatCrypto(): String {
-    val pattern = "###,###,##0.${"0".repeat(9)}"
-    val format = DecimalFormat(pattern)
-    val numberStringWithZeros = format.format(this)
+fun Double.formatCrypto(): String = NumberFormatting.crypto(this)
 
-    var lastTrailingZeroIndex: Int? = null
-    for (i in numberStringWithZeros.lastIndex.downTo(0)) {
-        if (numberStringWithZeros[i] == '0') {
-            lastTrailingZeroIndex = i
-        } else {
-            break
-        }
-    }
+fun shortenAmount(amount: Double): String = NumberFormatting.short(amount)
 
-    return if (lastTrailingZeroIndex != null) {
-        numberStringWithZeros.substring(0, lastTrailingZeroIndex)
-    } else {
-        numberStringWithZeros
-    }
-}
+fun shouldShortAmount(amount: Double): Boolean = NumberFormatting.isShortened(amount)
 
-private fun Double.formatFIAT(): String = DecimalFormat("#,##0.00").format(this)
-
-fun shortenAmount(amount: Double): String {
-    return when {
-        abs(amount) >= MILLION -> {
-            formatShortenedNumber(amount / MILLION, "m")
-        }
-
-        abs(amount) >= THOUSAND -> {
-            formatShortenedNumber(amount / THOUSAND, "k")
-        }
-
-        else -> amount.toString()
-    }
-}
-
-private fun formatShortenedNumber(
-    number: Double,
-    extension: String,
-): String {
-    return if (hasSignificantDecimalPart(number)) {
-        "${number.format(2)}$extension"
-    } else {
-        "${number.toInt()}$extension"
-    }
-}
-
-fun hasSignificantDecimalPart(number: Double): Boolean {
-    // TODO: Review, might cause trouble when integrating crypto
-    val intPart = number.toInt()
-    return abs(number - intPart) >= 0.009
-}
-
-fun shouldShortAmount(amount: Double): Boolean {
-    return abs(amount) >= N_100K
-}
-
-fun formatInt(number: Int): String {
-    return DecimalFormat("#,###,###,###").format(number)
-}
-
-fun decimalPartFormatted(currency: String, value: Double): String {
-    return if (IvyCurrency.fromCode(currency)?.isCrypto == true) {
-        val decimalPartFormatted = value.formatCrypto()
-            .split(localDecimalSeparator())
-            .getOrNull(1) ?: "null"
-        if (decimalPartFormatted.isNotBlank()) {
-            "${localDecimalSeparator()}$decimalPartFormatted"
-        } else {
-            ""
-        }
-    } else {
-        "${localDecimalSeparator()}${decimalPartFormattedFIAT(value)}"
-    }
-}
-
-private fun decimalPartFormattedFIAT(value: Double): String {
-    return DecimalFormat(".00").format(value)
-        .split(localDecimalSeparator())
-        .getOrNull(1)
-        ?: value.toString()
-            .split(localDecimalSeparator())
-            .getOrNull(1)
-        ?: "null"
-}
+fun formatInt(number: Int): String = NumberFormatting.number(number.toDouble(), decimals = 0)
 
 fun Long.length() = when (this) {
     0L -> 1
@@ -193,18 +105,4 @@ fun formatInputAmount(
     }
 
     return null
-}
-
-/**
-toInt on numbers in the range (-1.0, 0.0) (exclusive of boundaries) will produce a positive int 0
-So, this function append negative sign in that case
- */
-fun integerPartFormatted(value: Double): String {
-    val preciseValue = value.toBigDecimal()
-    val formattedValue = DecimalFormat("###,###").format(preciseValue.toInt())
-    return if (value > -1.0 && value < 0.0) {
-        "-$formattedValue"
-    } else {
-        formattedValue
-    }
 }

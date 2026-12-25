@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ivy.base.legacy.Theme
+import com.ivy.base.number.NumberFormat
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.design.l1_buildingBlocks.IconScale
@@ -97,6 +98,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         treatTransfersAsIncomeExpense = uiState.treatTransfersAsIncomeExpense,
         autoFocusAccountSearch = uiState.autoFocusAccountSearch,
         autoFocusCategorySearch = uiState.autoFocusCategorySearch,
+        numberFormat = uiState.numberFormat,
         nameLocalAccount = uiState.name,
         startDateOfMonth = uiState.startDateOfMonth.toInt(),
         languageOptionVisible = uiState.languageOptionVisible,
@@ -136,6 +138,9 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetAutoFocusCategorySearch = {
             viewModel.onEvent(SettingsEvent.SetAutoFocusCategorySearch(it))
         },
+        onSetNumberFormat = {
+            viewModel.onEvent(SettingsEvent.SetNumberFormat(it))
+        },
         onDeleteAllUserData = {
             viewModel.onEvent(SettingsEvent.DeleteAllUserData)
         },
@@ -167,6 +172,8 @@ private fun BoxWithConstraintsScope.UI(
     treatTransfersAsIncomeExpense: Boolean = false,
     autoFocusAccountSearch: Boolean = true,
     autoFocusCategorySearch: Boolean = true,
+    numberFormat: NumberFormat = NumberFormat(),
+    onSetNumberFormat: (NumberFormat) -> Unit = {},
     onSetName: (String) -> Unit = {},
     onBackupData: () -> Unit = {},
     onExportToCSV: () -> Unit = {},
@@ -404,6 +411,13 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.auto_focus_category_search),
                 description = stringResource(R.string.auto_focus_category_search_description),
                 icon = R.drawable.ic_search
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            NumberFormatSetting(
+                format = numberFormat,
+                onChange = onSetNumberFormat
             )
 
             Spacer(Modifier.height(12.dp))

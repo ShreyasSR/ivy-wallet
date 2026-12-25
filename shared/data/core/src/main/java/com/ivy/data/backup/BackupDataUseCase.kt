@@ -6,6 +6,8 @@ import androidx.core.net.toUri
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.unzip
 import com.ivy.base.legacy.zip
+import com.ivy.base.number.NumberFormatStore
+import com.ivy.base.number.NumberFormatting
 import com.ivy.base.threading.DispatchersProvider
 import com.ivy.data.DataObserver
 import com.ivy.data.DataWriteEvent
@@ -152,6 +154,11 @@ class BackupDataUseCase @Inject constructor(
         listOf(SharedPrefs.CATEGORY_FOLDERS, SharedPrefs.ACCOUNT_FOLDERS).forEach { key ->
             val folders = sharedPrefs.getString(key, null)
             if (!folders.isNullOrBlank()) hashmap[key] = folders
+        }
+
+        NumberFormatStore.keys.forEach { key ->
+            val value = sharedPrefs.getString(key, null)
+            if (!value.isNullOrBlank()) hashmap[key] = value
         }
 
         return hashmap
@@ -341,6 +348,11 @@ class BackupDataUseCase @Inject constructor(
             listOf(SharedPrefs.CATEGORY_FOLDERS, SharedPrefs.ACCOUNT_FOLDERS).forEach { key ->
                 completeData.sharedPrefs[key]?.let { sharedPrefs.putString(key, it) }
             }
+
+            NumberFormatStore.keys.forEach { key ->
+                completeData.sharedPrefs[key]?.let { sharedPrefs.putString(key, it) }
+            }
+            NumberFormatting.current = NumberFormatStore.load(sharedPrefs)
 
             plannedPayments.await()
             settings.await()

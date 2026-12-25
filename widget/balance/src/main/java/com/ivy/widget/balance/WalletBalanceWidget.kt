@@ -1,8 +1,8 @@
 package com.ivy.widget.balance
 
+import com.ivy.base.number.NumberFormatting
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.icu.text.DecimalFormat
 import androidx.annotation.Keep
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -54,7 +54,7 @@ class WalletBalanceWidget(
     fun formatBalance(balance: Double): String {
         val formattedBalance = remember(balance) {
             if (abs(balance) < THOUSAND) {
-                DecimalFormat("###,###.##").format(balance)
+                NumberFormatting.amount(balance)
             } else {
                 shortenAmount(balance)
             }

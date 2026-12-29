@@ -422,6 +422,10 @@ private fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
+            VoiceEntrySetting()
+
+            Spacer(Modifier.height(12.dp))
+
             StartDateOfMonth(
                 startDateOfMonth = startDateOfMonth
             ) {

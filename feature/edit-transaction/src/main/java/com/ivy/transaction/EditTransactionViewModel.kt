@@ -184,6 +184,12 @@ class EditTransactionViewModel @Inject constructor(
                 tagRepository.findByAssociatedId(AssociationId(loadedTransaction().id)).map(Tag::id)
                     .toImmutableList()
             display(loadedTransaction!!)
+
+            // set after display(), which can't derive an exchange rate from a zero amount
+            if (!editMode) {
+                accounts.find { it.id == screen.toAccountId }?.let(::onToAccountChanged)
+                screen.amount?.let(::onAmountChanged)
+            }
         }
     }
 

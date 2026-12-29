@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ val TRN_BUTTON_CLICK_AREA_HEIGHT = 150.dp
 val FAB_BUTTON_SIZE = 56.dp
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
+@Suppress("LongMethod")
 @Composable
 fun BoxWithConstraintsScope.BottomBar(
     tab: MainTab,
@@ -84,6 +86,7 @@ fun BoxWithConstraintsScope.BottomBar(
     onAddPlannedPayment: () -> Unit,
 
     showAddAccountModal: () -> Unit,
+    onHoldAdd: HoldAction? = null,
 ) {
     val ivyContext = ivyWalletCtx()
 
@@ -177,6 +180,8 @@ fun BoxWithConstraintsScope.BottomBar(
         onAddPlannedPayment = onAddPlannedPayment
     )
 
+    val holdAdd by rememberUpdatedState(onHoldAdd.takeIf { tab == MainTab.HOME && !expanded })
+
     var dragOffset by remember {
         mutableStateOf(Offset.Zero)
     }
@@ -195,6 +200,7 @@ fun BoxWithConstraintsScope.BottomBar(
             .size(FAB_BUTTON_SIZE)
             .rotate(fabRotation)
             .zIndex(200f)
+            .onHold { holdAdd }
             .thenIf(tab == MainTab.HOME) {
                 pointerInput(Unit) {
                     detectDragGestures(

@@ -68,7 +68,10 @@ private fun BoxWithConstraintsScope.UI(
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
 
     val nav = navigation()
+    val voiceViewModel: VoiceViewModel = viewModel()
     BottomBar(
+        onHoldAdd = rememberHoldToTalk(voiceViewModel),
+
         tab = tab,
         selectTab = selectTab,
 
@@ -113,6 +116,8 @@ private fun BoxWithConstraintsScope.UI(
             )
         }
     )
+
+    VoiceOverlay(voiceViewModel)
 
     AccountModal(
         modal = accountModalData,

@@ -28,7 +28,17 @@ data class EditTransactionScreen(
     val type: TransactionType,
     // extras
     val accountId: UUID? = null,
-    val categoryId: UUID? = null
+    val categoryId: UUID? = null,
+    @Suppress("DataClassDefaultValues", "DataClassTypedIDs") // like the other extras
+    val toAccountId: UUID? = null,
+    /** The accounts are already known, so go straight to the amount. */
+    @Suppress("DataClassDefaultValues")
+    val accountsChosen: Boolean = false,
+    @Suppress("DataClassDefaultValues")
+    val amount: Double? = null,
+    /** Voice entry leaves out what wasn't said, so don't prompt for a category. */
+    @Suppress("DataClassDefaultValues")
+    val fromVoice: Boolean = false
 ) : Screen {
     override val isLegacy: Boolean
         get() = true

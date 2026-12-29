@@ -249,7 +249,7 @@ private fun BoxWithConstraintsScope.UI(
     var descriptionModalVisible by remember { mutableStateOf(false) }
     var deleteTrnModalVisible by remember { mutableStateOf(false) }
     var changeTransactionTypeModalVisible by remember { mutableStateOf(false) }
-    var amountModalShown by remember { mutableStateOf(false) }
+    var amountModalShown by remember { mutableStateOf(screen.accountsChosen && screen.amount == null) }
     var exchangeRateAmountModalShown by remember { mutableStateOf(false) }
     var accountChangeModal by remember { mutableStateOf(false) }
     val waitModalVisible by remember(backgroundProcessing) {
@@ -468,9 +468,9 @@ private fun BoxWithConstraintsScope.UI(
         convertedAmount = customExchangeRateState.convertedAmount,
         convertedAmountCurrencyCode = customExchangeRateState.toCurrencyCode,
 
-        chooseAccountsOnStart = screen.initialTransactionId == null,
+        chooseAccountsOnStart = screen.initialTransactionId == null && !screen.accountsChosen,
         onChooseStartAccounts = {
-            amountModalShown = true
+            amountModalShown = screen.amount == null
         },
 
         ActionButton = {
@@ -519,7 +519,7 @@ private fun BoxWithConstraintsScope.UI(
 
         onAmountChanged = {
             onAmountChange(it)
-            if (shouldFocusCategory(category)) {
+            if (shouldFocusCategory(category) && !screen.fromVoice) {
                 chooseCategoryModalVisible = true
             } else {
                 focusTitleIfBlank()

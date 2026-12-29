@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ivy.base.model.TransactionType
@@ -40,6 +41,7 @@ fun Toolbar(
 
     showDuplicateButton: Boolean,
     onDuplicate: () -> Unit,
+    onDuplicateWithDate: (() -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically
@@ -83,24 +85,29 @@ fun Toolbar(
 
         if (initialTransactionId != null) {
             if (showDuplicateButton) {
-                OutlinedIconButton(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(Color.Transparent, CircleShape)
-                        .testTag("duplicate_button"),
-                    shape = CircleShape,
-                    colors = IconButtonDefaults.outlinedIconButtonColors()
-                        .copy(contentColor = UI.colors.medium),
-                    border = IconButtonDefaults.outlinedIconButtonBorder(enabled = true)
-                        .copy(width = 2.dp, brush = UI.colors.medium.asBrush()),
-                    onClick = onDuplicate
-                ) {
+                ToolbarIconButton(testTag = "duplicate_button", onClick = onDuplicate) {
                     Icon(
                         modifier = Modifier.padding(6.dp),
                         imageVector = Icons.Sharp.CopyAll,
                         contentDescription = "duplicate_button",
                         tint = UI.colors.pureInverse
                     )
+                }
+
+                if (onDuplicateWithDate != null) {
+                    Spacer(Modifier.width(8.dp))
+
+                    ToolbarIconButton(
+                        testTag = "duplicate_with_date_button",
+                        onClick = onDuplicateWithDate
+                    ) {
+                        Icon(
+                            modifier = Modifier.padding(6.dp),
+                            painter = painterResource(R.drawable.ic_duplicate_with_date),
+                            contentDescription = "duplicate_with_date_button",
+                            tint = UI.colors.pureInverse
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(12.dp))
@@ -115,4 +122,25 @@ fun Toolbar(
             Spacer(Modifier.width(24.dp))
         }
     }
+}
+
+@Composable
+private fun ToolbarIconButton(
+    testTag: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    OutlinedIconButton(
+        modifier = Modifier
+            .size(48.dp)
+            .background(Color.Transparent, CircleShape)
+            .testTag(testTag),
+        shape = CircleShape,
+        colors = IconButtonDefaults.outlinedIconButtonColors()
+            .copy(contentColor = UI.colors.medium),
+        border = IconButtonDefaults.outlinedIconButtonBorder(enabled = true)
+            .copy(width = 2.dp, brush = UI.colors.medium.asBrush()),
+        onClick = onClick,
+        content = content
+    )
 }

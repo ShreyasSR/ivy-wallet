@@ -97,7 +97,8 @@ fun BoxWithConstraintsScope.EditTransactionScreen(screen: EditTransactionScreen)
     val viewModel: EditTransactionViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
-    LaunchedEffect(Unit) {
+    // keyed on the screen so that opening a copy of the transaction reloads it
+    LaunchedEffect(screen) {
         viewModel.start(screen)
     }
 
@@ -177,6 +178,9 @@ fun BoxWithConstraintsScope.EditTransactionScreen(screen: EditTransactionScreen)
         onDuplicate = {
             viewModel.onEvent(EditTransactionViewEvent.Duplicate)
         },
+        onDuplicateWithDate = {
+            viewModel.onEvent(EditTransactionViewEvent.DuplicateWithDate)
+        },
         onCreateAccount = {
             viewModel.onEvent(EditTransactionViewEvent.CreateAccount(it))
         },
@@ -229,6 +233,7 @@ private fun BoxWithConstraintsScope.UI(
     onSetHasChanges: (hasChanges: Boolean) -> Unit,
     onDelete: () -> Unit,
     onDuplicate: () -> Unit,
+    onDuplicateWithDate: () -> Unit,
     onCreateAccount: (CreateAccountData) -> Unit,
     onExchangeRateChange: (Double?) -> Unit = { },
     onTagOperation: (EditTransactionViewEvent.TagEvent) -> Unit = {},
@@ -316,7 +321,9 @@ private fun BoxWithConstraintsScope.UI(
                 changeTransactionTypeModalVisible = true
             },
             showDuplicateButton = true,
-            onDuplicate = onDuplicate
+            onDuplicate = onDuplicate,
+            // planned payments which aren't paid yet have no date to change
+            onDuplicateWithDate = onDuplicateWithDate.takeIf { dateTime != null }
         )
 
         Spacer(Modifier.height(32.dp))
@@ -719,6 +726,7 @@ private fun BoxWithConstraintsScope.Preview(isDark: Boolean = false) {
             onSetHasChanges = {},
             onDelete = {},
             onDuplicate = {},
+            onDuplicateWithDate = {},
             onCreateAccount = { },
             onSetDate = {},
             onSetTime = {},

@@ -74,6 +74,7 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 import javax.inject.Inject
 
@@ -317,6 +318,7 @@ class EditTransactionViewModel @Inject constructor(
             is EditTransactionViewEvent.CreateCategory -> createCategory(event.data)
             EditTransactionViewEvent.Delete -> delete()
             EditTransactionViewEvent.Duplicate -> duplicate()
+            EditTransactionViewEvent.DuplicateWithDate -> duplicateWithDate()
             is EditTransactionViewEvent.EditCategory -> editCategory(event.updatedCategory)
             is EditTransactionViewEvent.OnAccountChanged -> onAccountChanged(event.newAccount)
             is EditTransactionViewEvent.OnAmountChanged -> onAmountChanged(event.newAmount)
@@ -620,27 +622,48 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun duplicate() {
         viewModelScope.launch {
-            ioThread {
-                val id = UUID.randomUUID()
-                 loadedTransaction()
-                    .copy(
-                        id = id,
-                        dateTime = timeProvider.utcNow(),
-                    )
-                    .toDomain(transactionMapper)
-                    ?.let {
-                        transactionRepo.save(it)
-                    }
-
-                tagRepository.findByIds(transactionAssociatedTags).forEach {
-                    associateTagToTransaction(it, id)
-                }
-
-                refreshWidget(WalletBalanceWidgetReceiver::class.java)
-            }
-
+            saveCopy(dateTime = timeProvider.utcNow())
             closeScreen()
         }
+    }
+
+    /** Asks for a date, saves a copy on it (at the same time of day) and opens the copy. */
+    private fun duplicateWithDate() {
+        val original = loadedTransaction().dateTime ?: return
+        // the picker reads dates in UTC
+        val today = timeProvider.localDateNow().atStartOfDay(ZoneOffset.UTC).toInstant()
+        dateTimePicker.pickDate(initialDate = today) { date ->
+            val time = with(timeConverter) { original.toLocalTime() }
+            val dateTime = with(timeConverter) { date.atTime(time).toUTC() }
+            viewModelScope.launch {
+                val type = loadedTransaction().type
+                val id = saveCopy(dateTime)
+                nav.back()
+                nav.navigateTo(EditTransactionScreen(initialTransactionId = id, type = type))
+            }
+        }
+    }
+
+    private suspend fun saveCopy(dateTime: Instant): UUID {
+        val id = UUID.randomUUID()
+        ioThread {
+            loadedTransaction()
+                .copy(
+                    id = id,
+                    dateTime = dateTime,
+                )
+                .toDomain(transactionMapper)
+                ?.let {
+                    transactionRepo.save(it)
+                }
+
+            tagRepository.findByIds(transactionAssociatedTags).forEach {
+                tagRepository.associateTagToEntity(AssociationId(id), it.id)
+            }
+
+            refreshWidget(WalletBalanceWidgetReceiver::class.java)
+        }
+        return id
     }
 
     private fun createCategory(data: CreateCategoryData) {
@@ -930,15 +953,6 @@ class EditTransactionViewModel @Inject constructor(
     private fun associateTagToTransaction(selectedTag: Tag) {
         viewModelScope.launch(Dispatchers.IO) {
             val associatedId = AssociationId(loadedTransaction().id)
-            tagRepository.associateTagToEntity(associatedId, selectedTag.id)
-            transactionAssociatedTags =
-                tagRepository.findByAssociatedId(associatedId).map(Tag::id).toImmutableList()
-        }
-    }
-
-    private fun associateTagToTransaction(selectedTag: Tag, id: UUID) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val associatedId = AssociationId(id)
             tagRepository.associateTagToEntity(associatedId, selectedTag.id)
             transactionAssociatedTags =
                 tagRepository.findByAssociatedId(associatedId).map(Tag::id).toImmutableList()

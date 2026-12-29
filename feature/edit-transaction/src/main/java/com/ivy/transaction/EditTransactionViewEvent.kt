@@ -54,6 +54,7 @@ sealed interface EditTransactionViewEvent {
     data object OnPayPlannedPayment : EditTransactionViewEvent
     data object Delete : EditTransactionViewEvent
     data object Duplicate : EditTransactionViewEvent
+    data object DuplicateWithDate : EditTransactionViewEvent
     data class CreateCategory(val data: CreateCategoryData) : EditTransactionViewEvent
     data class EditCategory(val updatedCategory: Category) : EditTransactionViewEvent
     data class CreateAccount(val data: CreateAccountData) : EditTransactionViewEvent

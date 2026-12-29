@@ -83,8 +83,11 @@ class BackupDataUseCase @Inject constructor(
     ) {
         val jsonString = generateJsonBackup()
         val file = createJsonDataFile(jsonString)
-        zip(context = context, zipFileUri, listOf(file))
-        clearCacheDir()
+        try {
+            zip(context = context, zipFileUri, listOf(file))
+        } finally {
+            file.delete()
+        }
     }
 
     private fun createJsonDataFile(jsonString: String): File {
@@ -425,7 +428,9 @@ class BackupDataUseCase @Inject constructor(
         return (name.substring(lastIndexOf).equals(".json", true))
     }
 
+    /** Removes what was unzipped, leaving other users of the cache alone. */
     private fun clearCacheDir() {
-        context.cacheDir.deleteRecursively()
+        context.cacheDir.listFiles { file -> file.isDirectory && file.name.startsWith("backup") }
+            ?.forEach { it.deleteRecursively() }
     }
 }

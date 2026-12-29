@@ -13,10 +13,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,6 +39,11 @@ import com.ivy.design.l0_system.style
 import com.ivy.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlin.math.roundToInt
+
+private const val MillisPerSecond = 1000f
+private val DelayRange =
+    GeminiKeyStore.MIN_CANCEL_MILLIS.toFloat()..GeminiKeyStore.MAX_CANCEL_MILLIS.toFloat()
 
 @HiltViewModel
 class VoiceKeyViewModel @Inject constructor(
@@ -48,13 +55,18 @@ class VoiceKeyViewModel @Inject constructor(
     var months by mutableStateOf(keyStore.activeMonths)
         private set
 
+    var cancelMillis by mutableStateOf(keyStore.cancelMillis)
+        private set
+
     fun refresh() {
+        cancelMillis = keyStore.cancelMillis
         months = keyStore.activeMonths
         enabled = keyStore.hasKey()
     }
 
     /** A blank key keeps the stored one. */
-    fun save(apiKey: String, activeMonths: Int) {
+    fun save(apiKey: String, activeMonths: Int, delayMillis: Int) {
+        keyStore.cancelMillis = delayMillis
         if (apiKey.isNotBlank()) keyStore.save(apiKey)
         keyStore.activeMonths = activeMonths
         refresh()
@@ -100,8 +112,9 @@ fun VoiceEntrySetting(modifier: Modifier = Modifier) {
         ApiKeyDialog(
             enabled = viewModel.enabled,
             months = viewModel.months,
-            onSave = { apiKey, months ->
-                viewModel.save(apiKey, months)
+            cancelMillis = viewModel.cancelMillis,
+            onSave = { apiKey, months, delayMillis ->
+                viewModel.save(apiKey, months, delayMillis)
                 dialogVisible = false
             },
             onRemove = {
@@ -117,11 +130,13 @@ fun VoiceEntrySetting(modifier: Modifier = Modifier) {
 private fun ApiKeyDialog(
     enabled: Boolean,
     months: Int,
-    onSave: (apiKey: String, months: Int) -> Unit,
+    cancelMillis: Int,
+    onSave: (apiKey: String, months: Int, delayMillis: Int) -> Unit,
     onRemove: () -> Unit,
     dismiss: () -> Unit,
 ) {
     var apiKey by remember { mutableStateOf("") }
+    var delayMillis by remember { mutableIntStateOf(cancelMillis) }
     var monthsText by remember { mutableStateOf(months.toString()) }
     val chosenMonths = monthsText.toIntOrNull()?.takeIf { it in 1..GeminiKeyStore.MAX_MONTHS }
 
@@ -158,6 +173,22 @@ private fun ApiKeyDialog(
                     label = { Text(stringResource(R.string.voice_active_months)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
+                Text(
+                    modifier = Modifier.padding(top = 16.dp),
+                    text = stringResource(
+                        R.string.voice_cancel_delay,
+                        delayMillis / MillisPerSecond
+                    )
+                )
+                Slider(
+                    modifier = Modifier.testTag("voice_cancel_delay"),
+                    value = delayMillis.toFloat(),
+                    onValueChange = { delayMillis = it.roundToInt() },
+                    valueRange = DelayRange,
+                    // the positions between the two ends
+                    steps = (GeminiKeyStore.MAX_CANCEL_MILLIS - GeminiKeyStore.MIN_CANCEL_MILLIS) /
+                        GeminiKeyStore.CANCEL_STEP_MILLIS - 1
+                )
                 if (enabled) {
                     TextButton(onClick = onRemove) {
                         Text(stringResource(R.string.voice_remove_key))
@@ -167,7 +198,7 @@ private fun ApiKeyDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { chosenMonths?.let { onSave(apiKey, it) } },
+                onClick = { chosenMonths?.let { onSave(apiKey, it, delayMillis) } },
                 enabled = chosenMonths != null && (enabled || apiKey.isNotBlank())
             ) {
                 Text(stringResource(R.string.voice_save))

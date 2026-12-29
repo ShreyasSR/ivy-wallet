@@ -26,6 +26,13 @@ class GeminiKeyStore @Inject constructor(
         get() = prefs.getInt(PREF_MONTHS, DEFAULT_MONTHS)
         set(value) = prefs.edit().putInt(PREF_MONTHS, value.coerceIn(1, MAX_MONTHS)).apply()
 
+    /** How long a recording can still be cancelled before it's sent. */
+    var cancelMillis: Int
+        get() = prefs.getInt(PREF_CANCEL, DEFAULT_CANCEL_MILLIS)
+        set(value) = prefs.edit()
+            .putInt(PREF_CANCEL, value.coerceIn(MIN_CANCEL_MILLIS, MAX_CANCEL_MILLIS))
+            .apply()
+
     fun hasKey(): Boolean = prefs.contains(PREF_KEY)
 
     fun save(apiKey: String) {
@@ -71,6 +78,11 @@ class GeminiKeyStore @Inject constructor(
 
     companion object {
         const val MAX_MONTHS = 600
+        const val MIN_CANCEL_MILLIS = 500
+        const val MAX_CANCEL_MILLIS = 5_000
+        const val CANCEL_STEP_MILLIS = 500
+        private const val DEFAULT_CANCEL_MILLIS = 2_000
+        private const val PREF_CANCEL = "cancel_millis"
         private const val DEFAULT_MONTHS = 18
         private const val PREF_MONTHS = "active_months"
         private const val PREF_KEY = "gemini_api_key"

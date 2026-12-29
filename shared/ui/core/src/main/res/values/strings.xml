@@ -228,7 +228,7 @@
     <string name="voice_entry">Voice entry</string>
     <string name="voice_entry_off">Off. Add a Gemini API key to turn it on.</string>
     <string name="voice_entry_on">On. Hold the + button on the home screen and speak.</string>
-    <string name="voice_entry_explanation">Hold + on the home screen, speak, then release. You have 2 seconds to cancel. E.g. \"250 rupees food expense from my bank\".\n\nThe recording and your category and account names are sent to Google\'s Gemini API. The key is stored encrypted on this phone.</string>
+    <string name="voice_entry_explanation">Hold + on the home screen, speak, then release. You can cancel during the delay set below. E.g. \"250 rupees food expense from my bank\".\n\nThe recording and your category and account names are sent to Google\'s Gemini API. The key is stored encrypted on this phone.</string>
     <string name="gemini_api_key">Gemini API key</string>
     <string name="voice_save">Save</string>
     <string name="voice_remove_key">Remove key</string>
@@ -248,6 +248,7 @@
     <string name="voice_error_no_speech">I couldn\'t hear anything. Please try again.</string>
     <string name="voice_error_not_transaction">That didn\'t sound like a transaction. Try \"Food expense from my bank\".</string>
     <string name="voice_error_no_accounts">Add an account first.</string>
+    <string name="voice_cancel_delay">Delay before sending: %1$.1f s</string>
     <string name="voice_active_months">Recent means used in the last (months)</string>
     <string name="voice_field_amount">amount</string>
     <string name="voice_error_busy">Your Gemini limit was reached. Try again in a while.</string>

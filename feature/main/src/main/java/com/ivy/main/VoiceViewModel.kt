@@ -47,11 +47,14 @@ class VoiceViewModel @Inject constructor(
         private set
     var state by mutableStateOf<VoiceState>(VoiceState.Idle)
         private set
+    var cancelMillis by mutableStateOf(keyStore.cancelMillis)
+        private set
 
     private var job: Job? = null
 
     fun refresh() {
         enabled = keyStore.hasKey()
+        cancelMillis = keyStore.cancelMillis
     }
 
     fun permissionDenied() {
@@ -69,7 +72,7 @@ class VoiceViewModel @Inject constructor(
                 return@launch
             }
             state = VoiceState.Sending
-            delay(CANCEL_MILLIS.toLong())
+            delay(cancelMillis.toLong())
             state = VoiceState.Thinking
             when (val result = voiceEntry(recording)) {
                 is VoiceResult.Failure -> state = VoiceState.Error(message(result.error))
@@ -132,9 +135,5 @@ class VoiceViewModel @Inject constructor(
         VoiceError.Busy -> R.string.voice_error_busy
         VoiceError.Network -> R.string.voice_error_network
         VoiceError.Service -> R.string.voice_error_service
-    }
-
-    companion object {
-        const val CANCEL_MILLIS = 2_000
     }
 }

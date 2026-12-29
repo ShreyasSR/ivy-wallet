@@ -278,6 +278,10 @@ private fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
+            DriveBackupSetting()
+
+            Spacer(Modifier.height(12.dp))
+
             SettingsPrimaryButton(
                 icon = R.drawable.ic_export_csv,
                 text = stringResource(R.string.import_data),
@@ -1201,7 +1205,7 @@ private fun SettingsSectionDivider(
 }
 
 @Composable
-private fun SettingsDefaultButton(
+internal fun SettingsDefaultButton(
     @DrawableRes icon: Int,
     text: String,
     iconPadding: Dp = 0.dp,

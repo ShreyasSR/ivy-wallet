@@ -120,7 +120,10 @@ fun BoxWithConstraintsScope.VoiceOverlay(
                 tint = UI.colors.pureInverse
             )
 
-            VoiceState.Sending -> CancelCountdown(onCancel = viewModel::cancel)
+            VoiceState.Sending -> CancelCountdown(
+                millis = viewModel.cancelMillis,
+                onCancel = viewModel::cancel
+            )
             VoiceState.Thinking -> CircularProgressIndicator(color = UI.colors.pureInverse)
             else -> {}
         }
@@ -151,12 +154,12 @@ fun BoxWithConstraintsScope.VoiceOverlay(
 
 /** A ring which fills up until the recording is sent, around a button to cancel it. */
 @Composable
-private fun CancelCountdown(onCancel: () -> Unit) {
+private fun CancelCountdown(millis: Int, onCancel: () -> Unit) {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(millis) {
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(VoiceViewModel.CANCEL_MILLIS, easing = LinearEasing)
+            animationSpec = tween(millis, easing = LinearEasing)
         )
     }
     val track = UI.colors.medium

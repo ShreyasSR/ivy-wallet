@@ -15,6 +15,7 @@ dependencies {
     implementation(projects.temp.legacyCode)
     implementation(projects.temp.oldDesign)
     implementation(projects.widget.balance)
+    implementation(libs.androidx.work)
 
     testImplementation(projects.shared.ui.testing)
 }

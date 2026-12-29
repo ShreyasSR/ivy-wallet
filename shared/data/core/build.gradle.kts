@@ -14,6 +14,8 @@ dependencies {
 
     api(libs.datastore)
     implementation(libs.bundles.ktor)
+    implementation(libs.google.play.services.auth)
+    implementation(libs.kotlin.coroutines.googleplay.temp)
 
     testImplementation(projects.shared.data.modelTesting)
     androidTestImplementation(libs.bundles.integration.testing)

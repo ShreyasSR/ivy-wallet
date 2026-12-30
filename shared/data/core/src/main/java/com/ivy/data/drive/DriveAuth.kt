@@ -37,6 +37,34 @@ class DriveAuth @Inject constructor(
         DriveAccess.Unavailable
     }
 
+    /**
+     * The screen on which the user picks a spreadsheet, which gives the app access to it.
+     * Null if it can't be shown.
+     */
+    suspend fun spreadsheetPicker(): PendingIntent? = try {
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(SCOPE)))
+            .setOptOutIncludingGrantedScopes(true)
+            .setPrompt(AuthorizationRequest.Prompt.CONSENT)
+            .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER, "true")
+            .addResourceParameter(
+                AuthorizationRequest.ResourceParameter.PICKER_MIMETYPES,
+                "application/vnd.google-apps.spreadsheet"
+            )
+            .build()
+        client.authorize(request).await().pendingIntent
+    } catch (ignored: ApiException) {
+        null
+    }
+
+    /** The id of the file picked on [spreadsheetPicker]'s screen. */
+    fun pickedFile(data: Intent?): String? = try {
+        client.getAuthorizationResultFromIntent(data).tokenResponseParams
+            ?.getString("picked_file_ids")?.substringBefore(",")?.ifBlank { null }
+    } catch (ignored: ApiException) {
+        null
+    }
+
     /** Reads the answer of the consent screen. */
     fun fromConsent(data: Intent?): DriveAccess = try {
         access(client.getAuthorizationResultFromIntent(data))

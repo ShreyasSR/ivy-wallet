@@ -18,6 +18,7 @@ import com.ivy.data.repository.ExchangeRatesRepository
 import com.ivy.data.repository.TagRepository
 import com.ivy.data.repository.TransactionRepository
 import com.ivy.data.drive.DriveStore
+import com.ivy.data.sheets.SheetStore
 import com.ivy.data.voice.GeminiKeyStore
 import com.ivy.legacy.utils.ioThread
 import com.ivy.navigation.MainScreen
@@ -43,7 +44,8 @@ class LogoutLogic @Inject constructor(
     private val writeLoanRecordDao: WriteLoanRecordDao,
     private val exchangeRatesRepository: ExchangeRatesRepository,
     private val geminiKeyStore: GeminiKeyStore,
-    private val driveStore: DriveStore
+    private val driveStore: DriveStore,
+    private val sheetStore: SheetStore
 ) {
     suspend fun logout() {
         ioThread {
@@ -54,6 +56,7 @@ class LogoutLogic @Inject constructor(
             sharedPrefs.removeAll()
             geminiKeyStore.remove()
             driveStore.reset()
+            sheetStore.reset()
         }
 
         dataObserver.post(DataWriteEvent.AllDataChange)
